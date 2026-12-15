@@ -64,8 +64,9 @@
 .sp-panel { display: flex; flex-direction: column; }
 .sp-panel-b { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center;
   margin-top: 2px; min-height: 0; overflow: hidden; }
-.sp-panel-b svg { width: 100%; height: auto; max-width: 860px !important; margin: 0 auto; }
-.sp-panel { border: 1px solid #eef0f3; border-radius: 11px; padding: 12px 14px 6px; background: #fff; }
+.sp-panel-b svg { width: 100%; height: 100%; max-width: 860px !important; margin: 0 auto; }
+.sp-panel { border: 1px solid #eef0f3; border-radius: 11px; padding: 12px 14px 6px; background: #fff;
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .sp-panel svg { width: 100%; height: auto; display: block; max-width: 100%; }
 .sp-panel-h { display: flex; align-items: baseline; gap: 8px; }
 .sp-panel-h b { font-size: 14px; color: #1f2329; }
