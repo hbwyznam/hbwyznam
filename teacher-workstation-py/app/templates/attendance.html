@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}考勤{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">考勤</h1>
+    <div class="page-desc">{{ cur_class.name if cur_class }} · {{ dd }} {{ wd }}</div>
+  </div>
+  <div class="grow"></div>
+  <div class="hstack">
+    <a class="btn btn-light btn-sm" href="/attendance?cid={{ cid }}&d={{ prev_d }}">前一天</a>
+    <a class="btn btn-light btn-sm" href="/attendance?cid={{ cid }}&d={{ today }}">今天</a>
+    <a class="btn btn-light btn-sm" href="/attendance?cid={{ cid }}&d={{ next_d }}">后一天</a>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="hstack" style="margin-bottom:12px">
+    {% for st in ['出勤', '迟到', '请假', '缺勤', '早退'] %}
+    <span class="tag {{ 'green' if st == '出勤' else ('amber' if st in ['迟到', '早退'] else ('red' if st == '缺勤' else 'blue')) }}">{{ st }} {{ summary.get(st, 0) }}</span>
+    {% endfor %}
+    <div class="grow"></div>
+    <span class="muted" style="font-size:12.5px">默认都是出勤，改完点保存</span>
+  </div>
+
+  <form method="post" action="/attendance/save">
+    <input type="hidden" name="cid" value="{{ cid }}">
+    <input type="hidden" name="d" value="{{ d }}">
+    <table class="tbl">
+      <thead><tr><th style="width:74px">学号</th><th>姓名</th><th style="width:160px">状态</th><th>备注</th></tr></thead>
+      <tbody>
+        {% for s in rows %}
+        <tr>
+          <td class="num">{{ s.no if s.no is not none else '—' }}</td>
+          <td>{{ s.name }}</td>
+          <td>
+            <select class="sel" name="s{{ s.id }}" style="height:32px">
+              {% for st in ['出勤', '迟到', '请假', '缺勤', '早退'] %}
+              <option {{ 'selected' if s.status == st }}>{{ st }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td class="muted">{{ s.note or '' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="hstack sec-gap">
+      <button class="btn btn-dark" type="submit">{{ ICON.check|safe }} 保存考勤</button>
+      <span class="muted" style="font-size:12.5px">同一个日期重复保存会覆盖上一次</span>
+    </div>
+  </form>
+</div>
+{% endblock %}

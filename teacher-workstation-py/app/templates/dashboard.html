@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% block title %}课堂 · {{ cls.name }}{% endblock %}
+{% block bodyclass %}ws-body{% endblock %}
+
+{% block page %}
+<div class="ws">
+  <div class="ws-top">
+    <div class="ws-tabs">
+      {% for c in classes %}
+      <a class="ws-tab {{ 'on' if c.id == cid }}" href="/?cid={{ c.id }}">{{ c.name }}</a>
+      {% endfor %}
+      <a class="ws-tab plus" href="/classes" title="管理班级">+</a>
+    </div>
+    {% if cls.is_hr %}<span class="ws-badge">班主任</span>{% endif %}
+    <a class="ws-chip" href="/duty?cid={{ cid }}">{{ ICON.timer|safe }}班级与值日</a>
+    {% if next_cls %}
+    <span class="ws-chip plain">下次上课：{{ next_cls.day }}第 {{ next_cls.period }} 节 {{ next_cls.s }}</span>
+    {% endif %}
+    <div class="ws-grow"></div>
+    <button class="ws-btn" id="btnPick">{{ ICON.users|safe }}随机点名</button>
+    <button class="ws-btn" id="btnTimer">{{ ICON.timer|safe }}计时</button>
+    <a class="ws-btn" href="/view/toggle?to={{ 'teacher' if (cfg.view or 'student') == 'student' else 'student' }}&back=/&cid={{ cid }}" title="切换教室视角：学生视角（讲台在上方）/ 老师视角（讲台在下方）">{{ ICON.swap|safe }}{{ '学生视角' if (cfg.view or 'student') == 'student' else '老师视角' }}</a>
+    <button class="ws-btn" id="btnFull">{{ ICON.grid|safe }}进班</button>
+  </div>
+
+  <div class="ws-body">
+    <div class="ws-stage" id="wsStage"></div>
+
+    <aside class="ws-rail">
+      <div class="ws-card ws-today">
+        <div class="ws-day">今天</div>
+        <div class="ws-date">{{ today.month }}月{{ today.day }}日 <span>星期{{ '一二三四五六日'[dow - 1] }}</span></div>
+        <div class="ws-term">{{ cfg.term or '本学年' }} · 第 {{ week_no }} 周</div>
+        <div class="ws-k3">
+          <div><b>{{ k_today }}</b><span>今日课时</span></div>
+          <div><b>{{ k_week }}</b><span>每周正课</span></div>
+          <div><b>{{ k_hw }}</b><span>待批作业</span></div>
+        </div>
+      </div>
+
+      <div class="ws-card">
+        <div class="ws-h">今日课程<a class="ws-more" href="/timetable?cid={{ cid }}">课表</a></div>
+        {% if tt_today %}
+        <div class="ws-tt">
+          {% for t in tt_today %}
+          <a class="ws-tt-row {{ 'now' if t.now }} {{ 'past' if t.past }}" href="/timetable?cid={{ cid }}">
+            <span class="p">第 {{ t.period }} 节<em>{{ t.s }}</em></span>
+            <span class="s">{{ t.subject or '—' }}</span>
+            <span class="r">{{ t.room or '' }}</span>
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="ws-none">今天没有排课</div>
+        {% endif %}
+      </div>
+
+      <div class="ws-card">
+        <div class="ws-h">今日出勤<a class="ws-more" href="/attendance?cid={{ cid }}">点名</a></div>
+        <div class="ws-attn"><b>{{ att_ok }}</b><span>/ {{ n_stu }} 人</span></div>
+        <div class="ws-bar"><i style="width:{{ (att_ok * 100 / n_stu)|round|int if n_stu else 0 }}%"></i></div>
+        {% if leave or late %}
+        <div class="ws-att-list">
+          {% for r in leave %}<span class="pill red">{{ r.name }} · {{ r.status }}</span>{% endfor %}
+          {% for r in late %}<span class="pill amber">{{ r.name }} · {{ r.status }}</span>{% endfor %}
+        </div>
+        {% else %}
+        <div class="ws-none">全员到齐</div>
+        {% endif %}
+      </div>
+
+      <div class="ws-card">
+        <div class="ws-h">今日值日<a class="ws-more" href="/duty?cid={{ cid }}">值日表</a></div>
+        {% if payload_duty %}
+        <div class="ws-names">{% for n in payload_duty %}<span class="pill blue">{{ n }}</span>{% endfor %}</div>
+        {% else %}
+        <div class="ws-none">今天还没排值日</div>
+        {% endif %}
+      </div>
+
+      {% if bday %}
+      <div class="ws-card">
+        <div class="ws-h">近日生日</div>
+        <div class="ws-bd">
+          {% for b in bday %}
+          <div class="ws-bd-row">
+            <span class="n">{{ b.name }}</span>
+            <span class="d">{{ '今天生日' if b.today else b.md + ' · 还有 ' + b.left|string + ' 天' }}</span>
+            <span class="gift">{{ ICON.medal|safe }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="ws-card">
+        <div class="ws-h">班级作业<a class="ws-more" href="/homework?cid={{ cid }}">全部作业</a></div>
+        {% if hw_open %}
+        <div class="ws-hw">
+          <b>{{ hw_open.title }}</b>
+          <div class="ws-hw-sub">{{ hw_open.subject or '作业' }} · {{ hw_open.date or '' }} 布置</div>
+          <a class="ws-go" href="/homework?cid={{ cid }}&hid={{ hw_open.id }}">去检查</a>
+        </div>
+        {% else %}
+        <div class="ws-none">作业都检查完了</div>
+        {% endif %}
+        {% if hw_miss %}
+        <div class="ws-miss">
+          {% for m in hw_miss %}<span>{{ m.name }}<i>{{ m.n }}</i></span>{% endfor %}
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="ws-card">
+        <div class="ws-h">教学进度<a class="ws-more" href="/progress?cid={{ cid }}">查看</a></div>
+        <div class="ws-prog">
+          {% for p in prog %}
+          <div class="ws-prog-row">
+            <span class="n">{{ p.name }}</span>
+            <span class="bar"><i style="width:{{ p.pct }}%"></i></span>
+            <span class="v">{{ p.done }}/{{ p.total }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="ws-dock">
+    <a href="/room" class="d-btn on">上课</a>
+    <a href="/attendance?cid={{ cid }}" class="d-btn">考勤</a>
+    <a href="/students?cid={{ cid }}" class="d-btn">课堂点评</a>
+    <a href="/homework?cid={{ cid }}" class="d-btn">作业检查</a>
+    <a href="/scores?cid={{ cid }}" class="d-btn">成绩</a>
+    <a href="/seats?cid={{ cid }}" class="d-btn">调座位</a>
+  </div>
+
+  <div class="ws-toast" id="wsToast"></div>
+  <div class="ws-timer" id="wsTimer">
+    <div class="t-num" id="tmNum">05:00</div>
+    <div class="t-btns">
+      <button data-min="1">1 分</button>
+      <button data-min="3">3 分</button>
+      <button data-min="5">5 分</button>
+      <button data-min="10">10 分</button>
+      <button class="stop" id="tmStop">停止</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra %}
+<script src="/static/room-art.js?v=30"></script>
+<script src="/static/room-scene.js?v=6"></script>
+<script src="/static/room-honor.js?v=2"></script>
+  <script src="/static/room-hw.js?v=1"></script>
+<script src="/static/room-pick.js?v=6"></script>
+<script src="/static/stu-hover.js?v=8"></script>
+<script>
+(function () {
+  var R = {{ room_json|safe }};
+  var host = document.getElementById('wsStage');
+  var hover = null;
+  var scene = RoomScene.mount(host, R, {
+    onSeat: function (sid) { if (hover) hover.openById(sid); }   // 点学生直接开档案纸，不跳页
+  });
+
+  var toastEl = document.getElementById('wsToast'), tt = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('on');
+    clearTimeout(tt);
+    tt = setTimeout(function () { toastEl.classList.remove('on'); }, 2200);
+  }
+  window.__wsToast = toast;
+
+  // 随机点名：与大屏同一套动效（滚动 → 虚化 → 举手 → 老师对话框）
+  var picker = RoomPick.init({ host: host, room: R, praise: '/room/praise', top: 70 });
+  // 悬停学生：个人信息 + 课堂积分；点学生：直接开整张档案纸
+  hover = StuHover.init({ host: host, room: R, addUrl: '/points/add',
+    blocked: function () { return picker.busy(); } });
+  document.getElementById('btnPick').addEventListener('click', function () {
+    var gs = host.querySelectorAll('.seat.has');
+    if (!gs.length) { toast('这个班还没有学生'); return; }
+    picker.roll();
+  });
+  if (/[?&]auto(=|&|$)/.test(location.search)) setTimeout(function () { picker.roll(); }, 600);
+
+  // 计时器
+  var tmBox = document.getElementById('wsTimer'), tmNum = document.getElementById('tmNum');
+  var left = 0, tmr = null;
+  function paint() {
+    var m = Math.floor(Math.max(0, left) / 60), s = Math.max(0, left) % 60;
+    tmNum.textContent = ('0' + m).slice(-2) + ':' + ('0' + s).slice(-2);
+  }
+  document.getElementById('btnTimer').addEventListener('click', function () {
+    tmBox.classList.toggle('on');
+  });
+  tmBox.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-min]');
+    if (!b) return;
+    left = parseInt(b.getAttribute('data-min'), 10) * 60;
+    clearInterval(tmr);
+    paint();
+    tmr = setInterval(function () {
+      left--;
+      paint();
+      if (left <= 0) {
+        clearInterval(tmr);
+        toast('时间到');
+        tmBox.classList.remove('on');
+      }
+    }, 1000);
+  });
+  document.getElementById('tmStop').addEventListener('click', function () {
+    clearInterval(tmr); left = 0; paint();
+    tmBox.classList.remove('on');
+  });
+
+  // 进班 = 全屏
+  document.getElementById('btnFull').addEventListener('click', function () {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen();
+  });
+})();
+</script>
+{% endblock %}

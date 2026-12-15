@@ -1,0 +1,317 @@
+{% extends "base.html" %}
+{% block title %}批改 · {{ p.title }}{% endblock %}
+
+{% block page %}
+<div class="gd-head">
+  <div>
+    <h1 class="gd-title">批改</h1>
+    <div class="gd-desc">对着卷子逐题给分，Enter 跳到下一位同学；满分自动累加，批完可以一键导入成绩</div>
+  </div>
+  <div class="grow"></div>
+  <a class="btn btn-light btn-sm" href="/wbank?tab=q&pid={{ p.id }}">这份卷的错题</a>
+  <a class="btn btn-dark btn-sm" href="/papers/{{ p.id }}">去组题</a>
+</div>
+
+<div class="gd-layout">
+  <!-- 左：卷子列表 -->
+  <aside class="gd-rail">
+    {% for r in rail %}
+    <a class="gd-card {{ 'on' if r.id == p.id }}" href="/papers/{{ r.id }}/grade">
+      <div class="gd-card-t">{{ r.title }}</div>
+      <div class="gd-card-c">
+        <span class="gd-dot {{ 'has' if r.todo == 0 else 'todo' }}"></span>
+        {{ r.cname or '未分班' }}
+        <b>{{ r.ng }}/{{ r.nstu }}</b>
+        <span class="gd-badge {{ 'ok' if r.todo == 0 else '' }}">{{ '已批完' if r.todo == 0 else (r.todo|string) + ' 待批' }}</span>
+      </div>
+    </a>
+    {% endfor %}
+    <a class="gd-card gd-card-new" href="/papers">＋ 新的一份卷子</a>
+  </aside>
+
+  <!-- 右：主体 -->
+  <main class="gd-main">
+    <section class="gd-panel">
+      <div class="gd-row1">
+        <div>
+          <h2 class="gd-ptitle">{{ p.title }}</h2>
+          <div class="gd-pmeta">{{ qs|length }} 题 · 满分 {{ full|int }} 分 ·
+            {% for g in groups %}{{ g.kind }} {{ g.qs|length }}{% if not loop.last %} · {% endif %}{% endfor %}
+            
+          </div>
+        </div>
+        <div class="gd-row1-act">
+          <a class="sp-btn" href="/papers/{{ p.id }}">看试卷</a>
+          <a class="sp-btn" href="/papers/{{ p.id }}">评分规则</a>
+          <a class="sp-btn" href="/wbank?tab=q&pid={{ p.id }}">看错题</a>
+        </div>
+      </div>
+
+      <div class="gd-classtabs">
+        {% for c in classes %}
+        <a class="gd-ctab {{ 'on' if c.id == cid }}" href="/papers/{{ p.id }}/grade?cid={{ c.id }}">{{ c.name }}</a>
+        {% endfor %}
+      </div>
+
+      <div class="gd-stats">
+        <div class="gd-stat">
+          <div class="k">已批完</div>
+          <div class="v">{{ graded_n }}<small>/ {{ nstu }} 人</small></div>
+          <div class="s">没批完的同学，表格里是空的</div>
+        </div>
+        <div class="gd-stat">
+          <div class="k">平均分</div>
+          <div class="v">{{ avg if avg is not none else '—' }}{% if avg is not none %}<small>/ {{ full|int }}</small>{% endif %}</div>
+          <div class="s">{% if avg is not none %}得分率 {{ (avg / full * 100)|round(1) if full else 0 }}%{% else %}还没人批完{% endif %}</div>
+        </div>
+        <div class="gd-stat">
+          <div class="k">导入成绩</div>
+          <div class="v" style="font-size:14px;line-height:1.5">
+            {% if imported %}<span class="sp-pill ok">已导入</span>{% else %}<span class="sp-pill warn">还没导入</span>{% endif %}
+          </div>
+          <form method="post" action="/papers/{{ p.id }}/to-exam" style="margin:6px 0 2px">
+            <button class="sp-btn dark" type="submit">{{ '重新导入' if imported else '↑ 导入成绩' }}</button>
+          </form>
+          <div class="s">按这份卷建一次「小测」考试，分数直接进成绩分析</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 拍照 / 扫描 -->
+    <section class="gd-panel">
+      <div class="gd-row1">
+        <div class="gd-sec-h">拍照 / 扫描，放进来看卷子</div>
+        <div class="grow"></div>
+        <span class="gd-hint">一页一张 · 支持 jpg / png / pdf</span>
+      </div>
+      <label class="gd-drop" id="gdDrop">
+        <input type="file" id="gdFile" accept="image/*,application/pdf" multiple hidden>
+        <div class="gd-drop-in">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#98a0ac" stroke-width="1.6">
+            <rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4.5 17l4.6-4.4 3.4 3.2 3-2.6 4 3.8"/>
+          </svg>
+          <div class="gd-drop-t"><b>把卷子照片或扫描件拖到这里</b>，或 <span class="gd-link">点这里选择</span></div>
+          <div class="gd-drop-s">一页一张，按学号顺序放，批起来最快；手机拍的、扫描的 PDF 都行</div>
+        </div>
+      </label>
+      <div class="gd-scanbar">
+        <div class="gd-scans" id="gdScans">
+          {% for s in scans %}
+          <div class="gd-scan" data-name="{{ s }}">
+            <a href="/scan-img/{{ p.id }}/{{ s }}" target="_blank" rel="noopener">
+              {% if s.lower().endswith('.pdf') %}
+              <span class="gd-pdf">PDF</span>
+              {% else %}
+              <img src="/scan-img/{{ p.id }}/{{ s }}" alt="">
+              {% endif %}
+            </a>
+            <button class="gd-scan-x" type="button" title="删掉">×</button>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="gd-note">
+          这些图只存在本机的 <code>data/scans</code> 里，不会上传到别处。
+          <b>AI 自动判分暂时用不了</b>——设置里配的是 DeepSeek 的文本模型，看不了图片；想让它自动认答案，得接一个带视觉的模型。
+        </div>
+      </div>
+    </section>
+
+    <!-- 逐题打分 -->
+    <section class="gd-panel gd-panel-flush">
+      <div class="gd-row1 gd-row1-pad">
+        <div class="gd-sec-h">逐题得分</div>
+        <span class="gd-hint">每格填这道题的得分，Enter 跳到下一位同学；绿色=满分、红色=0 分、黄色=部分分</span>
+        <div class="grow"></div>
+        <span class="gd-totalhint">全班合计 <b id="gdSum">—</b> 分</span>
+      </div>
+      <form method="post" action="/papers/{{ p.id }}/grade/num" id="gdForm">
+        <div class="gd-tblwrap">
+          <table class="gd-tbl" id="gdTbl">
+            <thead>
+              <tr class="grp">
+                <th class="c-no" rowspan="3">学号</th>
+                <th class="c-name" rowspan="3">姓名</th>
+                <th class="c-tot" rowspan="3">总分</th>
+                {% for g in groups %}
+                <th colspan="{{ g.qs|length }}">{{ g.kind }}</th>
+                {% endfor %}
+              </tr>
+              <tr class="qno">
+                {% for q in qs %}<th>{{ q.no }}</th>{% endfor %}
+              </tr>
+              <tr class="qans">
+                {% for q in qs %}
+                <th><span class="ans">{{ q.answer or '—' }}</span><span class="sc">{{ q.score|int }}分</span></th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for g in grid %}
+              <tr data-sid="{{ g.s.id }}">
+                <td class="c-no">{{ g.s.no if g.s.no is not none else '—' }}</td>
+                <td class="c-name">{{ g.s.name }}</td>
+                <td class="c-tot"><span class="tot">{{ g.score if g.score is not none else '' }}</span></td>
+                {% for q in qs %}
+                {% set v = g.got.get(q.pqid|string) %}
+                <td class="c-q">
+                  <input class="cell" type="text" inputmode="decimal"
+                         name="s{{ g.s.id }}q{{ q.pqid }}"
+                         value="{{ ('%g'|format(v)) if v is not none else '' }}"
+                         data-max="{{ q.score|int }}" autocomplete="off">
+                </td>
+                {% endfor %}
+              </tr>
+              {% endfor %}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td class="c-no"></td>
+                <td class="c-name">本题正确率</td>
+                <td class="c-tot"></td>
+                {% for q in qs %}
+                <td class="c-q rate {{ 'lo' if (qstat[q.pqid].rate or 0) < 60 else ('hi' if (qstat[q.pqid].rate or 0) >= 85 else '') }}">
+                  {% if qstat[q.pqid].rate is not none %}{{ qstat[q.pqid].rate }}%{% else %}—{% endif %}
+                </td>
+                {% endfor %}
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <div class="gd-bar">
+          <span class="gd-hint">满分 {{ full|int }} 分 · {{ grid|length }} 人 · 空着表示还没批</span>
+          <div class="grow"></div>
+          <button class="btn btn-dark" type="submit">保存批改结果</button>
+        </div>
+      </form>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  var tbl = document.getElementById('gdTbl');
+  var form = document.getElementById('gdForm');
+  var sumEl = document.getElementById('gdSum');
+  if (!tbl || !form) return;
+  var rows = [].slice.call(tbl.querySelectorAll('tbody tr'));
+
+  function num(inp) {
+    var v = parseFloat((inp.value || '').replace(/[^\d.\-]/g, ''));
+    if (isNaN(v)) return null;
+    var max = parseFloat(inp.getAttribute('data-max') || '0');
+    if (v < 0) v = 0;
+    if (v > max) v = max;
+    return v;
+  }
+  function paint(inp) {
+    var v = num(inp), max = parseFloat(inp.getAttribute('data-max') || '0');
+    inp.classList.remove('full', 'zero', 'part', 'bad');
+    if (inp.value.trim() === '') return;
+    if (v === null) { inp.classList.add('bad'); return; }
+    if (max && v >= max) inp.classList.add('full');
+    else if (v === 0) inp.classList.add('zero');
+    else inp.classList.add('part');
+  }
+  function rowTotal(tr) {
+    var s = 0, any = false;
+    [].forEach.call(tr.querySelectorAll('input.cell'), function (inp) {
+      var v = num(inp);
+      if (inp.value.trim() !== '' && v !== null) { s += v; any = true; }
+      paint(inp);
+    });
+    var cell = tr.querySelector('.tot');
+    cell.textContent = any ? (Math.round(s * 10) / 10) : '';
+    tr.classList.toggle('done', any);
+    return s;
+  }
+  function allTotal() {
+    var s = 0, n = 0;
+    rows.forEach(function (tr) {
+      var t = 0, any = false;
+      [].forEach.call(tr.querySelectorAll('input.cell'), function (inp) {
+        var v = num(inp);
+        if (inp.value.trim() !== '' && v !== null) { t += v; any = true; }
+      });
+      if (any) { s += t; n++; }
+    });
+    sumEl.textContent = n ? (Math.round(s * 10) / 10) + '（' + n + ' 人）' : '—';
+  }
+
+  tbl.addEventListener('input', function (e) {
+    if (!e.target.classList.contains('cell')) return;
+    paint(e.target);
+    rowTotal(e.target.closest('tr'));
+    allTotal();
+  });
+
+  // Enter：同一列往下走；到最后一排就回到这一列的第一次
+  tbl.addEventListener('keydown', function (e) {
+    var inp = e.target;
+    if (!inp.classList.contains('cell')) return;
+    if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      var tds = inp.closest('td');
+      var idx = [].indexOf.call(tds.parentNode.children, tds);
+      var ri = rows.indexOf(inp.closest('tr'));
+      var step = e.key === 'ArrowUp' ? -1 : 1;
+      var nr = rows[ri + step] || (step > 0 ? rows[0] : rows[rows.length - 1]);
+      var cell = nr.children[idx].querySelector('input');
+      if (cell) { cell.focus(); cell.select(); }
+    } else if (e.key === 'Tab' && !e.shiftKey) {
+      // 默认行为已经够用，只在换行时保证焦点留在输入框
+      setTimeout(function () {
+        if (document.activeElement && document.activeElement.tagName !== 'INPUT')
+          document.activeElement.blur();
+      }, 0);
+    }
+  });
+
+  rows.forEach(function (tr) { rowTotal(tr); });
+  allTotal();
+
+  // 上传扫描件
+  var drop = document.getElementById('gdDrop');
+  var file = document.getElementById('gdFile');
+  var box = document.getElementById('gdScans');
+  function addTile(name) {
+    var d = document.createElement('div');
+    d.className = 'gd-scan';
+    d.setAttribute('data-name', name);
+    var isPdf = /\.pdf$/i.test(name);
+    d.innerHTML = '<a href="/scan-img/{{ p.id }}/' + encodeURIComponent(name) + '" target="_blank" rel="noopener">' +
+      (isPdf ? '<span class="gd-pdf">PDF</span>'
+             : '<img src="/scan-img/{{ p.id }}/' + encodeURIComponent(name) + '" alt="">') + '</a>' +
+      '<button class="gd-scan-x" type="button" title="删掉">×</button>';
+    box.appendChild(d);
+  }
+  function upload(files) {
+    if (!files || !files.length) return;
+    [].forEach.call(files, function (f) {
+      var fd = new FormData();
+      fd.append('f', f);
+      fetch('/papers/{{ p.id }}/scan', { method: 'POST', body: fd })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { if (j.ok) addTile(j.name); });
+    });
+  }
+  file.addEventListener('change', function () { upload(this.files); this.value = ''; });
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('hot'); });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('hot'); });
+  });
+  drop.addEventListener('drop', function (e) { upload(e.dataTransfer.files); });
+  box.addEventListener('click', function (e) {
+    var x = e.target.closest('.gd-scan-x');
+    if (!x) return;
+    var tile = x.closest('.gd-scan');
+    var fd = new FormData();
+    fd.append('name', tile.getAttribute('data-name'));
+    fetch('/papers/{{ p.id }}/scan/del', { method: 'POST', body: fd })
+      .then(function (r) { return r.json(); })
+      .then(function () { tile.remove(); });
+  });
+})();
+</script>
+{% endblock %}

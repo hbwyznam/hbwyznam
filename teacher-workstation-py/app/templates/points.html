@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}课堂积分{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">课堂积分</h1>
+    <div class="page-desc">{{ cls.name }} · {{ n_stu }} 人 ·
+      {% if view == 'today' %}今日{% elif view == 'week' %}本周{% elif view == 'month' %}本月{% else %}全部{% endif %}净增
+      <b style="color:{{ 'var(--green)' if stat.net >= 0 else 'var(--red)' }}">{{ '+' if stat.net > 0 }}{{ stat.net }}</b> 分</div>
+  </div>
+  <div class="grow"></div>
+  <div class="chips">
+    {% for c in classes %}
+    <a href="/points?cid={{ c.id }}&v={{ view }}"><button class="{{ 'on' if c.id == cid }}">{{ c.name }}</button></a>
+    {% endfor %}
+  </div>
+  <div class="chips" style="margin-left:8px">
+    <a href="/points?cid={{ cid }}&v=today"><button class="{{ 'on' if view == 'today' }}">今天</button></a>
+    <a href="/points?cid={{ cid }}&v=week"><button class="{{ 'on' if view == 'week' }}">本周</button></a>
+    <a href="/points?cid={{ cid }}&v=month"><button class="{{ 'on' if view == 'month' }}">本月</button></a>
+    <a href="/points?cid={{ cid }}&v=all"><button class="{{ 'on' if view == 'all' }}">全部</button></a>
+  </div>
+</div>
+
+<div class="pt-top">
+  <div class="pt-kpi"><div class="k">班级累计积分</div><div class="v">{{ stat.sum_total }}</div>
+    <div class="s">全班所有积分之和</div></div>
+  <div class="pt-kpi"><div class="k">本期加分 / 扣分</div>
+    <div class="v"><span style="color:var(--green)">+{{ stat.pos }}</span> <span style="color:var(--red)">{{ stat.neg }}</span></div>
+    <div class="s">净增 {{ '+' if stat.net > 0 }}{{ stat.net }} 分</div></div>
+  <div class="pt-kpi"><div class="k">人均积分</div><div class="v">{{ stat.avg }}</div>
+    <div class="s">按 {{ stat.n }} 人平摊</div></div>
+  <div class="pt-kpi"><div class="k">本期获得积分的人数</div><div class="v">{{ stat.joined }}<span style="font-size:14px;color:var(--ink3)">/{{ stat.n }}</span></div>
+    <div class="s">覆盖率 {{ (stat.joined * 100 / stat.n)|round|int if stat.n else 0 }}%</div></div>
+</div>
+
+<div class="pt-wrap">
+  <div class="pt-board">
+    <div class="pt-board-h">
+      <b>{{ ICON.star|safe }} 积分排行</b>
+      <span class="sub">按{% if view == 'all' %}累计{% else %}本期{% endif %}积分排序 · 右侧可直接加分</span>
+      <div class="grow"></div>
+      <span class="tag gray">{{ rows|length }} 人</span>
+    </div>
+    <div class="pt-row head">
+      <span style="text-align:center">名次</span><span>学生</span>
+      <span style="text-align:right">本期积分</span><span style="text-align:right">累计</span><span style="text-align:right">快捷加减分</span>
+    </div>
+    {% for s in rows %}
+    <div class="pt-row">
+      <div class="pt-rk {{ 't%d'|format(s.rank) if s.rank <= 3 }}">{{ s.rank }}</div>
+      <div class="pt-who">
+        <svg class="ava" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"
+             data-sid="{{ s.id }}" data-name="{{ s.name }}" data-g="{{ s.gender }}" data-grp="{{ s.group or 0 }}">
+          <rect width="24" height="24" rx="12" fill="{{ '#e8f1fe' if s.gender == '女' else '#ececea' }}"/>
+          <circle cx="12" cy="9.4" r="3.6" fill="#b9b9b5"/><path d="M4 22c.9-4.4 4-6.6 8-6.6s7.1 2.2 8 6.6z" fill="#b9b9b5"/>
+        </svg>
+        <div style="min-width:0">
+          <div class="nm"><a href="/students/{{ s.id }}" style="color:inherit">{{ s.name }}</a>
+            {% if s.role %}<span class="tag gray" style="margin-left:5px">{{ s.role }}</span>{% endif %}</div>
+          <div class="meta">学号 {{ s.no or '—' }}{% if s.last_r %} · 最近 {{ '+' if s.last_d > 0 }}{{ s.last_d }} {{ s.last_r }}（{{ s.last_t }}）{% endif %}</div>
+        </div>
+      </div>
+      <div class="pt-val {{ 'pos' if s.val > 0 else ('neg' if s.val < 0 else '') }}">{{ '+' if s.val > 0 }}{{ s.val }}</div>
+      <div class="pt-mini">{{ '+' if s.total > 0 }}{{ s.total }}</div>
+      <div class="pt-acts">
+        <form method="post" action="/points/add">
+          <input type="hidden" name="sid" value="{{ s.id }}">
+          <input type="hidden" name="delta" value="2">
+          <input type="hidden" name="reason" value="课堂表现">
+          <input type="hidden" name="tag" value="课堂">
+          <input type="hidden" name="back_url" value="/points?cid={{ cid }}&v={{ view }}">
+          <button class="plus" type="submit" title="加 2 分">+2</button>
+        </form>
+        <form method="post" action="/points/add">
+          <input type="hidden" name="sid" value="{{ s.id }}">
+          <input type="hidden" name="delta" value="1">
+          <input type="hidden" name="reason" value="课堂表现">
+          <input type="hidden" name="tag" value="课堂">
+          <input type="hidden" name="back_url" value="/points?cid={{ cid }}&v={{ view }}">
+          <button class="plus" type="submit" title="加 1 分">+1</button>
+        </form>
+        <form method="post" action="/points/add">
+          <input type="hidden" name="sid" value="{{ s.id }}">
+          <input type="hidden" name="delta" value="-1">
+          <input type="hidden" name="reason" value="待改进">
+          <input type="hidden" name="tag" value="纪律">
+          <input type="hidden" name="back_url" value="/points?cid={{ cid }}&v={{ view }}">
+          <button class="minus" type="submit" title="扣 1 分">−1</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+    {% if not rows %}<div class="empty">这个班还没有学生</div>{% endif %}
+  </div>
+
+  <div class="pt-side">
+    <div class="pt-card">
+      <h3>加减分</h3>
+      <div class="hint">勾选学生（可多选），选一个原因，分值会自动填好</div>
+      <form method="post" action="/points/bulk" id="ptForm">
+        <input type="hidden" name="sids" id="ptSids">
+        <input type="hidden" name="back_url" value="/points?cid={{ cid }}&v={{ view }}">
+        <div class="pt-pick" id="ptPick">
+          {% for s in rows %}
+          <input type="checkbox" id="pk{{ s.id }}" value="{{ s.id }}" data-name="{{ s.name }}">
+          <label for="pk{{ s.id }}">{{ s.name }}</label>
+          {% endfor %}
+        </div>
+        <div class="pt-pick" id="ptRules">
+          {% for r in rules %}
+          <input type="radio" name="reason" id="rl{{ loop.index }}" value="{{ r[0] }}" data-d="{{ r[1] }}" data-tag="{{ r[2] }}">
+          <label for="rl{{ loop.index }}">{{ r[0] }} <span style="opacity:.6">{{ '+' if r[1] > 0 }}{{ r[1] }}</span></label>
+          {% endfor %}
+        </div>
+        <div class="row3">
+          <div class="field"><label>分值</label><input class="inp" name="delta" id="ptDelta" value="2" inputmode="numeric"></div>
+          <div class="field"><label>分类</label>
+            <select class="sel" name="tag" id="ptTag">
+              {% for t in tags %}<option>{{ t }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="field"><label>原因（可改）</label><input class="inp" name="reason" id="ptReason" placeholder="回答正确"></div>
+        <div class="hstack" style="gap:8px">
+          <button class="btn btn-dark" type="submit">记上积分</button>
+          <span class="muted" style="font-size:12px" id="ptCount">已选 0 人</span>
+        </div>
+      </form>
+    </div>
+
+    <div class="pt-card">
+      <h3>最近记录</h3>
+      <div class="hint">最近 60 条，记错了可以撤回</div>
+      <div class="pt-flow">
+        {% for r in recs %}
+        <div class="it">
+          <div class="d {{ 'pos' if r.delta > 0 else 'neg' }}">{{ '+' if r.delta > 0 }}{{ r.delta }}</div>
+          <div class="nm">{{ r.name }}</div>
+          <div class="rs">{{ r.reason or '—' }}</div>
+          <div class="tm">{{ r.t }}</div>
+          <form method="post" action="/points/undo">
+            <input type="hidden" name="pid" value="{{ r.id }}">
+            <input type="hidden" name="back_url" value="/points?cid={{ cid }}&v={{ view }}">
+            <button class="undo" type="submit" title="撤回这条">撤回</button>
+          </form>
+        </div>
+        {% endfor %}
+        {% if not recs %}<div class="empty" style="padding:16px 0">还没有积分记录</div>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra %}
+<script>
+(function () {
+  var box = document.getElementById('ptPick');
+  var cnt = document.getElementById('ptCount');
+  var sids = document.getElementById('ptSids');
+  var dEl = document.getElementById('ptDelta');
+  var rEl = document.getElementById('ptReason');
+  var tEl = document.getElementById('ptTag');
+
+  function sync() {
+    var ids = Array.prototype.map.call(box.querySelectorAll('input:checked'), function (i) { return i.value; });
+    sids.value = ids.join(',');
+    cnt.textContent = '已选 ' + ids.length + ' 人';
+  }
+  box.addEventListener('change', sync);
+
+  document.getElementById('ptRules').addEventListener('change', function (e) {
+    var i = e.target;
+    if (i.tagName !== 'INPUT') return;
+    dEl.value = i.getAttribute('data-d');
+    rEl.value = i.value;
+    tEl.value = i.getAttribute('data-tag') || tEl.value;
+  });
+
+  document.getElementById('ptForm').addEventListener('submit', function (e) {
+    sync();
+    if (!sids.value) { e.preventDefault(); cnt.textContent = '先勾选学生'; cnt.style.color = 'var(--red)'; }
+  });
+  sync();
+})();
+</script>
+<script src="/static/room-art.js?v=23"></script>
+<script>
+/* 积分排行里的头像换成教室里的同一个卡通形象 */
+(function () {
+  if (!window.ART || !ART.avatar) return;
+  Array.prototype.forEach.call(document.querySelectorAll('svg.ava[data-sid]'), function (sv) {
+    var st = {
+      id: +sv.getAttribute('data-sid'),
+      name: sv.getAttribute('data-name') || '',
+      gender: sv.getAttribute('data-g') === '女' ? 'F' : 'M',
+      group: +(sv.getAttribute('data-grp') || 0)
+    };
+    var host = sv.parentNode, box = document.createElement('span');
+    box.style.cssText = 'display:inline-flex;width:30px;height:30px;vertical-align:-8px';
+    box.innerHTML = ART.avatar(st, 30, { bg: '#f1f1ef' });
+    host.replaceChild(box, sv);
+  });
+})();
+</script>
+{% endblock %}

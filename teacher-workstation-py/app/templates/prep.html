@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}教案设计{% endblock %}
+{% block bodyclass %}pp-body{% endblock %}
+
+{% block page %}
+<div class="pp">
+  <div class="pp-top">
+    <div>
+      <div class="pp-title">教案设计</div>
+      <div class="pp-meta">一节课一份教案，主要填一张课堂时间安排；环节按「新授课、习题课、复习课、讲评课」这几种课型先排好</div>
+    </div>
+    <div class="pp-grow"></div>
+    <a class="pp-btn" href="#ppNew">AI 写教案</a>
+    <a class="pp-btn dark" href="#ppNew">＋ 新建教案</a>
+  </div>
+
+  {% if next_cls %}
+  <div class="pp-next">
+    <div class="pp-nx-l">
+      <div class="pp-nx-k"><span class="dot red"></span>还写号 · 下一节：{{ next_cls.date[5:7]|int }}月{{ next_cls.date[8:10]|int }}日 {{ next_cls.day }} 第 {{ next_cls.period }} 节</div>
+      <div class="pp-nx-t">{{ unit.title if unit else (next_cls.subject or '下一节课') }}</div>
+      <div class="pp-nx-s"><span class="dot blue"></span>{{ cls_name }} · {{ next_cls.subject }}{% if unit %} · 还剩 {{ unit.left }} 个课题{% endif %}</div>
+    </div>
+    <div class="pp-nx-r">
+      <a class="pp-btn dark" href="#ppNew">写教案</a>
+      <a class="pp-btn" href="#ppNew">{{ ICON.spark|safe }} AI 写</a>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="pp-panel">
+    <div class="pp-h">全部教案</div>
+    <table class="pp-tbl">
+      <thead>
+        <tr><th>课题</th><th class="w1">课型</th><th class="w1">还写了</th><th class="w1">状态</th><th class="w1">最近修改</th><th class="w2"></th></tr>
+      </thead>
+      <tbody>
+        {% for p in rows %}
+        <tr>
+          <td><a href="/prep/{{ p.id }}"><b>{{ p.title }}</b></a></td>
+          <td class="muted">{{ p.kind or '新授课' }} · {{ p.mins|int }} 分钟</td>
+          <td><span class="pp-chip">{{ p.steps }} 个环节</span></td>
+          <td>
+            {% if p.state == '备好了' %}<span class="tag green">备好了</span>
+            {% elif p.state == '草稿' %}<span class="tag red">草稿</span>
+            {% else %}<span class="tag gray">{{ p.state }}</span>{% endif %}
+          </td>
+          <td class="muted">{{ p.date or '' }}</td>
+          <td class="r">
+            <a class="pp-ico" href="/prep/{{ p.id }}" title="打开">{{ ICON.edit|safe }}</a>
+            <form method="post" action="/prep/{{ p.id }}/delete" style="display:inline" onsubmit="return confirm('删除这份教案？')">
+              <button class="pp-ico" type="submit" title="删除" style="color:var(--red)">{{ ICON.trash|safe }}</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+        {% if not rows %}<tr><td colspan="6" class="pp-none">还没有教案，从下面新建一份</td></tr>{% endif %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="pp-panel" id="ppNew">
+    <div class="pp-h">{{ ICON.bulb|safe }} 新建教案</div>
+    <div class="pp-sub">建好会自动排上「导入 / 新授 / 练习 / 小结」四个环节，进去再改</div>
+    <form method="post" action="/prep/new">
+      <div class="row3">
+        <div class="field"><label>班级</label>
+          <select class="sel" name="cid">
+            {% for c in classes %}<option value="{{ c.id }}" {{ 'selected' if c.id == cid }}>{{ c.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field"><label>学科</label><input class="inp" name="subject" value="{{ cfg.subject }}"></div>
+        <div class="field"><label>课型</label>
+          <select class="sel" name="kind"><option>新授课</option><option>复习课</option><option>习题课</option><option>讲评课</option></select>
+        </div>
+      </div>
+      <div class="field"><label>课题<span class="req">*</span></label><input class="inp" name="title" required value="{{ unit.title if unit else '' }}" placeholder="1.3 集合的基本运算（第 1 课时）"></div>
+      <div class="row2">
+        <div class="field"><label>上课日期</label><input class="inp" name="date" type="date" value="{{ today }}"></div>
+        <div class="field"><label>教学目标</label><input class="inp" name="goal" placeholder="理解并集、交集的概念"></div>
+      </div>
+      <button class="btn btn-dark" type="submit">创建教案</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

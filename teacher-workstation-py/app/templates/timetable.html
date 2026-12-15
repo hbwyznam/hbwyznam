@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}课表{% endblock %}
+{% block bodyclass %}tk-body{% endblock %}
+
+{% block page %}
+<div class="tk">
+  <div class="tk-top">
+    <div class="tk-title">课表</div>
+    <div class="tk-meta">本周 · 第 {{ week_no }} 周 · {{ dates[0].month }}月{{ dates[0].day }}日 - {{ dates[4].month }}月{{ dates[4].day }}日</div>
+    <div class="tk-nav"><button disabled>‹</button><button disabled>›</button></div>
+    <div class="tk-tabs">
+      <span class="tk-tab on">我的课表</span>
+    </div>
+    <div class="tk-grow"></div>
+    <a class="tk-btn" href="/settings#bell">作息时间</a>
+    <button class="tk-btn" onclick="window.print()">打印课表</button>
+    <button class="tk-btn dark" onclick="exportICS()">导出到日历</button>
+  </div>
+
+  <div class="tk-main">
+    <div class="tk-table-wrap">
+      <table class="tk-grid">
+        <thead>
+          <tr>
+            <th class="tk-per"></th>
+            {% for d in dates %}
+            <th class="tk-day {{ 'is-today' if d == today }}">
+              <b>周{{ '一二三四五'[loop.index0] }}</b>
+              <span>{{ d.month }}-{{ '%02d'|format(d.day) }}</span>
+            </th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in periods %}
+          <tr>
+            <td class="tk-per"><b>{{ p.name }}</b><span>{{ p.s }}-{{ p.e }}</span></td>
+            {% for d in dates %}
+            {% set key = (loop.index, p.p) %}
+            {% set list = cells.get(key, []) %}
+            <td class="tk-cell {{ 'is-today' if d == today }} {{ 'is-empty' if not list }}">
+              {% for x in list %}
+              <a class="tk-lesson {{ x.tone }}" href="/timetable?cid={{ x.cid }}" title="{{ x.cls }} {{ x.subject }}">
+                <b>{{ x.cls }}</b>
+                <span>{{ x.room or x.subject or '' }}</span>
+              </a>
+              {% endfor %}
+            </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <aside class="tk-rail">
+      <div class="tk-card">
+        <div class="tk-h">课时统计</div>
+        <div class="tk-sub">每周固定 / 这一周实际</div>
+        {% set maxh = (hours|map(attribute='n')|max) or 1 %}
+        {% for h in hours %}
+        <div class="tk-h-row">
+          <span class="dot {{ h.tone }}"></span>
+          <span class="n">{{ h.name }}</span>
+          <span class="bar"><i class="{{ h.tone }}" style="width:{{ (h.n / maxh * 100)|round|int }}%"></i></span>
+          <span class="v">{{ h.n }} 节</span>
+        </div>
+        {% endfor %}
+        <div class="tk-h-total"><span>合计正课</span><b>{{ sum_hours }} 节</b><b>本周 {{ sum_hours }}</b></div>
+      </div>
+
+      <div class="tk-card">
+        <div class="tk-h">调课与停课记录</div>
+        <div class="tk-sub">只影响当天，每周固定课表不会改</div>
+        <div class="tk-log">
+          <div class="muted">暂无调课记录</div>
+          <div class="muted" style="margin-top:6px;font-size:11.5px">在「值日 / 考勤」里临时改动的说明会记在这里</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <details class="tk-edit">
+    <summary>编辑本周课表 · {{ cur_class.name if cur_class }}（{{ total }} 节）</summary>
+    <form method="post" action="/timetable">
+      <input type="hidden" name="cid" value="{{ cid }}">
+      <table class="tt-grid">
+        <thead>
+          <tr><th class="per"></th>{% for d, nm in days %}<th>{{ nm }}</th>{% endfor %}</tr>
+        </thead>
+        <tbody>
+          {% for p in periods|map(attribute='p')|list %}
+          <tr>
+            <td class="per">第 {{ p }} 节</td>
+            {% for d, nm in days %}
+            {% set cell = grid.get((d, p)) %}
+            <td class="{{ 'on' if cell and cell.subject }}">
+              <input class="inp" name="c{{ d }}_{{ p }}" value="{{ cell.subject if cell else '' }}" placeholder="—">
+            </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="hstack sec-gap">
+        <button class="btn btn-dark" type="submit">{{ ICON.check|safe }} 保存课表</button>
+        <span class="muted" style="font-size:12.5px">清空格子 = 删掉这节课</span>
+      </div>
+    </form>
+  </details>
+</div>
+{% endblock %}
+
+{% block extra %}
+<script>
+function exportICS() {
+  var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//teacher-workstation//CN', 'CALSCALE:GREGORIAN'];
+  document.querySelectorAll('.tk-lesson').forEach(function (a) {
+    var cell = a.closest('td'), row = cell.parentNode;
+    var d = Array.prototype.indexOf.call(row.children, cell);
+    var p = Array.prototype.indexOf.call(row.parentNode.children, row);
+    lines.push('BEGIN:VEVENT');
+    lines.push('SUMMARY:' + a.getAttribute('title'));
+    lines.push('DESCRIPTION:第 ' + p + ' 节');
+    lines.push('RRULE:FREQ=WEEKLY;COUNT=20');
+    lines.push('END:VEVENT');
+  });
+  lines.push('END:VCALENDAR');
+  var blob = new Blob([lines.join('\r\n')], { type: 'text/calendar' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '我的课表.ics';
+  a.click();
+}
+</script>
+{% endblock %}

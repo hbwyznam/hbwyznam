@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}学生名单{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">学生名单</h1>
+    <div class="page-desc">{{ cur_class.name if cur_class }} · {{ rows|length }} 人{% if last_exam %} · 最近成绩来自「{{ last_exam.name }}」{% endif %}</div>
+  </div>
+  <div class="grow"></div>
+  <div class="chips">
+    {% for c in classes %}
+    <a href="/students?cid={{ c.id }}"><button class="{{ 'on' if c.id == cid }}">{{ c.name }}</button></a>
+    {% endfor %}
+  </div>
+</div>
+
+{% if q %}
+<div class="panel" style="margin-bottom:14px">
+  <div class="hstack">
+    <span class="tag gray">搜索「{{ q }}」</span>
+    <span class="muted" style="font-size:12.5px">在全部班级里找到 {{ rows|length }} 条</span>
+    <div class="grow"></div>
+    <a class="btn btn-light btn-sm" href="/students">清除</a>
+  </div>
+</div>
+{% endif %}
+
+<div class="panel">
+  {% if rows %}
+  <table class="tbl">
+    <thead>
+      <tr>
+        <th style="width:74px">学号</th><th>姓名</th><th>性别</th><th>职务</th><th>标签</th>
+        {% if not q %}<th class="r">最近成绩</th><th class="r">班内名次</th>{% else %}<th>班级</th>{% endif %}
+        <th class="r">操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in rows %}
+      <tr>
+        <td class="num">{{ s.no if s.no is not none else '—' }}</td>
+        <td class="nm">
+          <svg class="ava" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"
+               data-sid="{{ s.id }}" data-name="{{ s.name }}" data-g="{{ s.gender }}" data-grp="{{ s.group or 0 }}">
+            <rect width="24" height="24" rx="12" fill="{{ '#e8f1fe' if s.gender == '女' else '#ececea' }}"/>
+            <circle cx="12" cy="9.4" r="3.6" fill="#b9b9b5"/><path d="M4 22c.9-4.4 4-6.6 8-6.6s7.1 2.2 8 6.6z" fill="#b9b9b5"/>
+          </svg>
+          <a href="/students/{{ s.id }}" style="color:inherit">{{ s.name }}</a>
+        </td>
+        <td>{{ s.gender }}</td>
+        <td>{{ s.role or '—' }}</td>
+        <td>{% if s.tags %}<span class="tag gray">{{ s.tags }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+        {% if not q %}
+        <td class="r num">{{ s.last if s.last is defined and s.last is not none else '—' }}</td>
+        <td class="r num">{{ s.rank if s.rank is defined else '—' }}</td>
+        {% else %}
+        <td>{{ s.cid }}</td>
+        {% endif %}
+        <td class="r">
+          <a class="btn btn-ghost btn-xs" href="/students/{{ s.id }}">档案</a>
+          <form method="post" action="/students/{{ s.id }}/delete" style="display:inline" onsubmit="return confirm('删除这名学生？')">
+            <button class="btn btn-ghost btn-xs" type="submit" style="color:var(--red)">删除</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">这个班还没有学生，用下面的表单录入</div>
+  {% endif %}
+</div>
+
+<div class="panel sec-gap">
+  <div class="panel-title">{{ ICON.userplus|safe }} 添加学生</div>
+  <div class="panel-sub">加到「{{ cur_class.name if cur_class }}」；一次一个人，学号可以留空</div>
+  <form method="post" action="/students/new">
+    <input type="hidden" name="cid" value="{{ cid }}">
+    <div class="row3">
+      <div class="field"><label>学号</label><input class="inp" name="no" placeholder="1"></div>
+      <div class="field"><label>姓名<span class="req">*</span></label><input class="inp" name="name" required placeholder="张三"></div>
+      <div class="field"><label>性别</label>
+        <select class="sel" name="gender"><option>男</option><option>女</option></select>
+      </div>
+    </div>
+    <div class="row3">
+      <div class="field"><label>职务</label><input class="inp" name="role" placeholder="班长 / 学习委员"></div>
+      <div class="field"><label>标签</label><input class="inp" name="tags" placeholder="住校、英语薄弱"></div>
+      <div class="field"><label>家长电话</label><input class="inp" name="phone"></div>
+    </div>
+    <div class="field"><label>简介 / 备注</label><input class="inp" name="note" placeholder="学习态度、性格特点（会显示在悬停卡上）"></div>
+    <div class="field"><label>家庭情况</label><input class="inp" name="family" placeholder="双亲家庭 · 二胎家庭，有一个上小学的妹妹"></div>
+    <button class="btn btn-dark" type="submit">添加</button>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra %}
+<script src="/static/room-art.js?v=23"></script>
+<script>
+/* 名单里的头像换成教室里的同一个卡通形象 */
+(function () {
+  if (!window.ART || !ART.avatar) return;
+  Array.prototype.forEach.call(document.querySelectorAll('svg.ava[data-sid]'), function (sv) {
+    var st = {
+      id: +sv.getAttribute('data-sid'),
+      name: sv.getAttribute('data-name') || '',
+      gender: sv.getAttribute('data-g') === '女' ? 'F' : 'M',
+      group: +(sv.getAttribute('data-grp') || 0)
+    };
+    var host = sv.parentNode, box = document.createElement('span');
+    box.style.cssText = 'display:inline-flex;width:26px;height:26px;vertical-align:-6px;margin-right:8px';
+    box.innerHTML = ART.avatar(st, 26, { bg: '#f1f1ef' });
+    host.replaceChild(box, sv);
+  });
+})();
+</script>
+{% endblock %}

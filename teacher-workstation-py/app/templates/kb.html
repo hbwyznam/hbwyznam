@@ -1,0 +1,795 @@
+{% extends "base.html" %}
+{% block title %}知识库{% endblock %}
+
+{% macro rcls(r) %}{% if r is none %}none{% elif r >= 80 %}ok{% elif r >= 60 %}mid{% else %}bad{% endif %}{% endmacro %}
+{% macro rcolor(r) %}{% if r is none %}#c9c9c6{% elif r >= 80 %}#167a45{% elif r >= 60 %}#a86c00{% else %}#c23a2e{% endif %}{% endmacro %}
+{% macro body(t) %}{% for ln in (t or '').split('\n') %}{% if ln.strip() %}{% if ln.strip().startswith('[-]') %}<div class="kb-ln li">{{ ln.strip()[3:]|e }}</div>{% else %}<div class="kb-ln">{{ ln|e }}</div>{% endif %}{% endif %}{% endfor %}{% endmacro %}
+
+{% block page %}
+{% set book = books|selectattr('id','equalto',bid)|first if books else none %}
+{% set msg = request.query_params.get('msg') %}
+{% set CC = ['#3b82f6', '#e5483b', '#0f9d8c', '#8b5cf6', '#c47a10'] %}
+
+<div class="page-head">
+  <div>
+    <h1 class="page-title">知识库</h1>
+    <div class="page-desc">共 {{ total_p }} 个知识点、{{ total_c }} 张知识卡片 · 对上了题库里的 {{ mstat.n_qhit }} 道题</div>
+  </div>
+  <div class="grow"></div>
+  <div class="kb2-dd">
+    <button type="button" class="btn btn-light btn-sm kb2-ddb">{{ ICON.layers|safe }} 搭建体系 {{ ICON.chevron|safe }}</button>
+    <div class="kb2-menu">
+      <button type="button" data-dlg="#dlgOutline"><i>{{ ICON.doc|safe }}</i>粘贴目录大纲</button>
+      <form method="post" action="/kb/fromq"><input type="hidden" name="bid" value="{{ bid }}">
+        <button type="submit"><i>{{ ICON.layers|safe }}</i>从题库、教学进度生成</button></form>
+      <button type="button" data-dlg="#dlgAI"><i>{{ ICON.spark|safe }}</i>AI 生成体系（补章节·补卡片）</button>
+      <hr>
+      <button type="button" data-dlg="#dlgImport"><i>{{ ICON.up|safe }}</i>导入知识包（.json）</button>
+      <a href="/kb/pack?bid={{ bid }}"><i>{{ ICON.down|safe }}</i>导出整个知识库（知识包）</a>
+      <hr>
+      <a href="/kb/sample?bid={{ bid }}"><i>{{ ICON.book|safe }}</i>载入示例（八年级上册数学）</a>
+    </div>
+  </div>
+  <button type="button" class="btn btn-light btn-sm" data-dlg="#dlgAI">{{ ICON.spark|safe }} AI 生成体系</button>
+  <button type="button" class="btn btn-dark btn-sm" data-dlg="#dlgCard">{{ ICON.plus|safe }} 新建卡片</button>
+  <button type="button" class="btn btn-ghost btn-sm" onclick="kbFull()" title="全屏">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9V4h5M20 15v5h-5M20 9V4h-5M4 15v5h5"/></svg> 全屏
+  </button>
+</div>
+
+{% if msg %}
+<div class="kb2-tip">
+  {% if msg == 'aigen_none' %}没生成出内容来：内置模板只覆盖人教版初中数学（七上—九下）。要么换成本系统里的数学教材，要么到「设置 → AI 模型」填上接口地址和 key，让模型来生成。
+  {% elif msg.startswith('aigenm') %}{% set a = msg[6:].split(',') %}模型已生成：新增 {{ a[0] }} 章、{{ a[1] }} 节、{{ a[2] }} 个知识点、{{ a[3] }} 张卡片{% if a[4] != '0' %}；{{ a[4] }} 条已存在，跳过{% endif %}。
+  {% elif msg.startswith('aigent') %}{% set a = msg[6:].split(',') %}按内置教材模板生成：新增 {{ a[0] }} 章、{{ a[1] }} 节、{{ a[2] }} 个知识点、{{ a[3] }} 张卡片{% if a[4] != '0' %}；{{ a[4] }} 条已存在，跳过{% endif %}。
+  {% elif msg.startswith('aigenf') %}{% set a = msg[6:].split(',') %}模型这次没调通（见「设置 → AI 模型 → 测一下连通」），已自动改用内置教材模板：新增 {{ a[0] }} 章、{{ a[1] }} 节、{{ a[2] }} 个知识点、{{ a[3] }} 张卡片{% if a[4] != '0' %}；{{ a[4] }} 条已存在，跳过{% endif %}。
+  {% elif msg.startswith('aigenn') %}{% set a = msg[6:].split(',') %}选了「强制用模型」但还没配置模型，已按内置教材模板生成：新增 {{ a[0] }} 章、{{ a[1] }} 节、{{ a[2] }} 个知识点、{{ a[3] }} 张卡片{% if a[4] != '0' %}；{{ a[4] }} 条已存在，跳过{% endif %}。
+  {% elif msg == 'imported0' %}知识包里没有章节，什么都没导入。
+  {% elif msg.startswith('imported') %}已从知识包导入 {{ msg[8:] }} 章。
+  {% elif msg.startswith('outline') %}{% set a = msg[7:].split(',') %}大纲已建好 {{ a[0] }} 章、{{ a[1] }} 节、{{ a[2] }} 个知识点。
+  {% elif msg == 'fromq0' %}题库里的知识点名都已经在知识库里了，没有可补的。
+  {% elif msg.startswith('fromq') %}从题库补了 {{ msg[5:] }} 个知识点，挂在最后一章的「补充 · 题库知识点」下。
+  {% elif msg == 'sample' %}示例已载入（八年级上册数学）。
+  {% elif msg == 'hassample' %}这一册里已经有内容了，先清空再载入示例。
+  {% elif msg == 'badjson' %}那个文件不是知识包：json 解析失败。
+  {% else %}{{ msg }}{% endif %}
+</div>
+{% endif %}
+
+<div class="kb2-tabs">
+  <a href="/kb?tab=sys&bid={{ bid }}&uid={{ uid }}" class="{{ 'on' if tab == 'sys' }}">{{ ICON.grid|safe }}知识体系<b>{{ total_p }}</b></a>
+  <a href="/kb?tab=cards&bid={{ bid }}" class="{{ 'on' if tab == 'cards' }}">{{ ICON.layers|safe }}知识卡片<b>{{ total_c }}</b></a>
+  <a href="/kb?tab=mastery&bid={{ bid }}" class="{{ 'on' if tab == 'mastery' }}">{{ ICON.target|safe }}掌握情况</a>
+  <a href="/kb?tab=manual&bid={{ bid }}" class="{{ 'on' if tab == 'manual' }}">{{ ICON.doc|safe }}工作手册</a>
+</div>
+
+{% if empty %}
+<div class="panel" style="padding:60px;text-align:center;color:var(--ink3)">
+  还没有教材，点右上「搭建体系 → 粘贴目录大纲」或者先建一册。
+  <div style="margin-top:14px"><button class="btn btn-dark btn-sm" data-dlg="#dlgBook">＋ 新建一册</button></div>
+</div>
+{% else %}
+<div class="kb-layout">
+  <aside class="kb-side">
+    <div class="kb-side-tools">
+      <button type="button" class="kbt on" data-dlg="#dlgAI" title="AI 生成体系">{{ ICON.spark|safe }}<i>AI 生成</i></button>
+      <button type="button" class="kbt" data-dlg="#dlgUnitNew" title="新建一章">{{ ICON.plus|safe }}<i>加章</i></button>
+      <button type="button" class="kbt" data-dlg="#dlgOutline" title="粘贴目录大纲">{{ ICON.doc|safe }}<i>大纲</i></button>
+      <button type="button" class="kbt" data-dlg="#dlgImport" title="导入知识包">{{ ICON.up|safe }}<i>导入</i></button>
+      <a class="kbt" href="/kb/pack?bid={{ bid }}" title="导出知识包">{{ ICON.down|safe }}<i>导出</i></a>
+    </div>
+    <div class="kb-side-h">
+      <form class="search kb-search" action="/kb" method="get">
+        <input type="hidden" name="bid" value="{{ bid }}">
+        <input type="hidden" name="tab" value="{{ tab }}">
+        {{ ICON.search|safe }}
+        <input name="q" value="{{ q }}" placeholder="搜知识点、卡片内容" autocomplete="off">
+      </form>
+      <div class="chips kb2-fl">
+        <a class="on" href="/kb?tab={{ tab }}&bid={{ bid }}&uid={{ uid }}">全部</a>
+        {% for t in tags %}
+        <a href="/kb?tab={{ tab }}&bid={{ bid }}&uid={{ uid }}&tag={{ t }}" class="{{ 'on' if tag == t }}">
+          <span class="cdot" style="background:{{ ['#3b82f6', '#e5483b', '#c47a10'][loop.index0] }}"></span>{{ t }}</a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="kb-tree">
+      {% for b in books %}
+      <a class="kb-row d0 {{ 'on' if b.id == bid }}" href="/kb?tab={{ tab }}&bid={{ b.id }}">
+        <span class="kb-caret {{ 'open' if b.id == bid }}">{{ ICON.chevron|safe }}</span>
+        <span class="kb-name"><span class="t">{{ b.name }}</span></span>
+        <span class="kb-n">{{ total_c }}</span>
+      </a>
+      {% endfor %}
+      {% for t in tree %}
+      {% set ison = t.u.id == uid %}
+      <a class="kb-row d1 {{ 'on' if ison }}" href="/kb?tab=sys&bid={{ bid }}&uid={{ t.u.id }}">
+        <span class="kb-caret {{ 'open' if ison or openall }}">{{ ICON.chevron|safe }}</span>
+        <span class="kb-name"><span class="t">{{ t.u.no }} {{ t.u.title }}</span></span>
+        <span class="kb-n">{{ t.cards }}</span>
+      </a>
+      {% if ison or openall %}
+        {% for n in t.nodes %}
+        <a class="kb-row d3 {{ 'on' if nid == n.id }}" href="/kb?tab=sys&bid={{ bid }}&uid={{ t.u.id }}&nid={{ n.id }}">
+          <span class="kb-caret none"></span>
+          <span class="kb-name"><span class="t">{{ n.no }} {{ n.title }}</span></span>
+          <span class="kb-n">{{ n.cards }}</span>
+        </a>
+        {% endfor %}
+      {% endif %}
+      {% endfor %}
+    </div>
+
+    <div class="kb-side-f">
+      <button type="button" class="btn btn-ghost btn-sm" data-dlg="#dlgAI">{{ ICON.spark|safe }} AI 生成体系</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-dlg="#dlgBook">{{ ICON.plus|safe }} 新建一册</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-dlg="#dlgUnitNew">{{ ICON.plus|safe }} 一个模块</button>
+      <div class="grow"></div>
+      <a class="btn btn-ghost btn-sm" href="/kb?tab={{ tab }}&bid={{ bid }}&uid={{ uid }}&openall=1">展开</a>
+      <a class="btn btn-ghost btn-sm" href="/kb?tab={{ tab }}&bid={{ bid }}&uid={{ uid }}">收起</a>
+    </div>
+  </aside>
+
+  <section class="kb-main">
+  {% if tab == 'sys' %}
+    <div class="panel kb-head">
+      <div class="kb-crumb">
+        <span>{{ book.name if book else '' }}</span>{{ ICON.chevron|safe }}
+        <b>{{ cur.u.no }} {{ cur.u.title }}</b>
+      </div>
+      <div class="kb-title">
+        <h2>{{ cur.u.title }}</h2>
+        <span class="tag gray">{{ cur.u.hours }} 课时</span>
+        <span class="tag">{{ cur.u.no }}</span>
+        <div class="grow"></div>
+        <button type="button" class="btn btn-light btn-sm" data-dlg="#dlgUnitAttr">属性</button>
+        <div class="kb2-dd">
+          <button type="button" class="btn btn-ghost btn-sm kb2-ddb">⋯</button>
+          <div class="kb2-menu">
+            <button type="button" data-dlg="#dlgNode">{{ ICON.plus|safe }}加一节</button>
+            <button type="button" data-dlg="#dlgPoint">{{ ICON.plus|safe }}加知识点</button>
+            <button type="button" data-dlg="#dlgList">{{ ICON.doc|safe }}知识清单</button>
+            <hr>
+            <form method="post" action="/kb/unit/{{ uid }}/delete"
+                  onsubmit="return confirm('删掉这一章？下面的小节、知识点、卡片会一起删。')">
+              <button type="submit" class="danger">{{ ICON.trash|safe }}删除这一章</button>
+            </form>
+          </div>
+        </div>
+      </div>
+      <div class="kb-goal"><b>学习目标</b>{{ cur.u.goal or '还没有写学习目标，点右上「属性」补上' }}</div>
+      <div class="kb-stats">
+        <div class="kb-st">
+          <div class="k">知识点</div>
+          <div class="v">{{ stat.points }}</div>
+          <div class="s">{{ stat.nodes }} 个下级 · 共 {{ cur.u.hours }} 课时</div>
+        </div>
+        <div class="kb-st">
+          <div class="k">知识卡片</div>
+          <div class="v">{{ stat.cards }}</div>
+          <div class="s">公式定理 {{ stat.formula }} · 概念 {{ stat.concept }}</div>
+        </div>
+        <div class="kb-st">
+          <div class="k">题库里的题</div>
+          <div class="v">{{ stat.qn }}<small>道</small></div>
+          <div class="s"><a class="kb-link" style="height:auto;padding:0;background:none;box-shadow:none;color:var(--blue)" href="/qbank">去题库看</a></div>
+        </div>
+        <div class="kb-st">
+          <div class="k">班级掌握</div>
+          {% if stat.mastery is not none %}
+          <div class="v" style="color:{{ rcolor(stat.mastery) }}">{{ stat.mastery }}<small>%</small></div>
+          <div class="s">这些题批改后的平均正确率</div>
+          {% else %}
+          <div class="v" style="color:#c9c9c6">—</div>
+          <div class="s">批改过带这个知识点的题就有了</div>
+          {% endif %}
+        </div>
+      </div>
+      <div class="kb-acts">
+        <button type="button" class="btn btn-light btn-sm" data-dlg="#dlgCard">{{ ICON.plus|safe }} 新建卡片</button>
+        <form method="post" action="/kb/ai"><input type="hidden" name="bid" value="{{ bid }}">
+          <button class="btn btn-light btn-sm" type="submit">{{ ICON.spark|safe }} AI 整理卡片</button></form>
+        <button type="button" class="btn btn-light btn-sm" data-dlg="#dlgImport">{{ ICON.up|safe }} 批量导入</button>
+        <div class="grow"></div>
+        <a class="btn btn-ghost btn-sm" href="/qbank">{{ ICON.spark|safe }} 出巩固练习</a>
+        <a class="btn btn-ghost btn-sm" href="/prep?bid={{ bid }}">{{ ICON.book|safe }} 去拿备课</a>
+        <button type="button" class="btn btn-ghost btn-sm" data-dlg="#dlgList">{{ ICON.doc|safe }} 知识清单</button>
+      </div>
+    </div>
+
+    <div class="panel kb-kids">
+      <div class="kb-sec-h">
+        <div class="panel-title">下级知识点</div>
+        <span class="muted" style="font-size:12px">点一行只看这一节</span>
+        <div class="grow"></div>
+        <button type="button" class="btn btn-ghost btn-sm" data-dlg="#dlgNode">{{ ICON.plus|safe }} 添加</button>
+      </div>
+      <div class="kb-kid-list">
+        {% for m in mast %}
+        <a class="kb-kid" href="/kb?tab=sys&bid={{ bid }}&uid={{ uid }}&nid={{ m.n.id }}"
+           style="{{ 'background:#fafaf9' if nid == m.n.id }}">
+          <span class="nm"><b>{{ m.n.no }}</b> {{ m.n.title }}</span>
+          <span class="tg"><span class="tag gray">{{ m.n.points }} 个知识点</span></span>
+          <span class="c">{{ m.n.cards }} 张卡片</span>
+          <span class="c">{{ m.nq }} 道题</span>
+          <span class="c" style="color:{{ rcolor(m.rate) }}">{% if m.rate is not none %}{{ m.rate }}% 掌握{% else %}还没有学情{% endif %}</span>
+          {{ ICON.chevron|safe }}
+        </a>
+        {% endfor %}
+        {% if not nodes %}<div class="muted" style="padding:12px 4px;font-size:13px">这一章还没有小节，点上面「添加」加一节。</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="kb-cards-h">
+      <div class="kb-sec-h">
+        <div class="panel-title">知识卡片</div>
+        <div class="kb-chips">
+          <a class="tag {{ 'blue' if not kind }}" href="/kb?tab=sys&bid={{ bid }}&uid={{ uid }}{{ '&nid=' ~ nid if nid }}">全部<b>{{ stat.cards }}</b></a>
+          {% for k in kinds %}
+          {% if stat.kinds[k] %}
+          <a class="tag {{ 'blue' if kind == k }}" href="/kb?tab=sys&bid={{ bid }}&uid={{ uid }}{{ '&nid=' ~ nid if nid }}&kind={{ k }}">{{ k }}<b>{{ stat.kinds[k] }}</b></a>
+          {% endif %}
+          {% endfor %}
+        </div>
+        <div class="grow"></div>
+        <label class="kb2-ck"><a href="/kb?tab=sys&bid={{ bid }}&uid={{ uid }}{{ '&kind=' ~ kind if kind }}">
+          <span class="kb2-box {{ 'on' if not nid }}"></span>连下级的一起看</a></label>
+      </div>
+    </div>
+
+    <div class="kb-groups">
+      {% for g in groups %}
+      <div class="kb-grp">
+        <div class="kb-grp-h">
+          <div class="kb-grp-t">{{ ICON.chevron|safe }}<b>{{ g.node.no }}</b> {{ g.node.title }}<span class="num">{{ g.cards|length }} 张</span></div>
+          <div class="ln"></div>
+        </div>
+        <div class="kb-cards">
+          {% for c in g.cards %}
+          <div class="kb-card">
+            <div class="kb-card-h">
+              <span class="kb-type" style="--c:{{ c.color }}">{{ c.kind }}</span>
+              <b><a href="/kb/card/{{ c.id }}">{{ c.title }}</a></b>
+              <div class="grow"></div>
+              <form method="post" action="/kb/fav/{{ c.id }}">
+                <button class="kb-ic {{ 'on' if c.fav }}" type="submit" title="收藏">{{ ICON.star|safe }}</button>
+              </form>
+            </div>
+            <div class="kb-card-b">{{ body(c.body) }}</div>
+            <div class="kb-card-f">
+              {% if c.tags %}<span class="tag amber">{{ c.tags }}</span>{% endif %}
+              <span class="lnk">{{ c.nno or '整章' }}</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+      {% if loose %}
+      <div class="kb-grp">
+        <div class="kb-grp-h">
+          <div class="kb-grp-t"><b>整章</b><span class="num">{{ loose|length }} 张</span></div>
+          <div class="ln"></div>
+        </div>
+        <div class="kb-cards">
+          {% for c in loose %}
+          <div class="kb-card">
+            <div class="kb-card-h">
+              <span class="kb-type" style="--c:{{ c.color }}">{{ c.kind }}</span>
+              <b><a href="/kb/card/{{ c.id }}">{{ c.title }}</a></b>
+            </div>
+            <div class="kb-card-b">{{ body(c.body) }}</div>
+            <div class="kb-card-f">{% if c.tags %}<span class="tag amber">{{ c.tags }}</span>{% endif %}</div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+      {% if not groups and not loose %}
+      <div class="panel muted" style="padding:22px">这一章还没有卡片，点上面「新建卡片」加一张。</div>
+      {% endif %}
+    </div>
+
+  {% elif tab == 'cards' %}
+    <div class="kb2-cbar">
+      <div class="chips">
+        <a class="{{ 'on' if not kind }}" href="/kb?tab=cards&bid={{ bid }}{{ '&group=' ~ group if group != 'node' }}{{ '&fav=1' if fav }}{{ '&q=' ~ q if q }}">全部<b>{{ total_c }}</b></a>
+        {% for k in kinds %}
+        {% set kn = kinds_cnt[k] %}
+        {% if kn %}
+        <a class="{{ 'on' if kind == k }}" href="/kb?tab=cards&bid={{ bid }}&kind={{ k }}{{ '&group=' ~ group if group != 'node' }}{{ '&fav=1' if fav }}">{{ k }}<b>{{ kn }}</b></a>
+        {% endif %}
+        {% endfor %}
+      </div>
+      <div class="kb2-cr">
+        <form class="search kb2-sr" action="/kb" method="get">
+          <input type="hidden" name="tab" value="cards"><input type="hidden" name="bid" value="{{ bid }}">
+          <input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="group" value="{{ group }}">
+          {{ ICON.search|safe }}
+          <input name="q" value="{{ q }}" placeholder="搜卡片" autocomplete="off">
+        </form>
+        <div class="kb2-dd">
+          {% set curn = (tree | map(attribute='u') | selectattr('id', 'equalto', rawuid) | list | first) if rawuid else none %}
+          <button type="button" class="btn btn-light btn-sm kb2-ddb">{{ (curn.no ~ ' ' ~ curn.title) if curn else '全部章节' }} {{ ICON.chevron|safe }}</button>
+          <div class="kb2-menu">
+            <a href="/kb?tab=cards&bid={{ bid }}&kind={{ kind }}&group={{ group }}{{ '&fav=1' if fav }}">全部章节</a>
+            {% for t in tree %}
+            <a href="/kb?tab=cards&bid={{ bid }}&uid={{ t.u.id }}&kind={{ kind }}&group={{ group }}{{ '&fav=1' if fav }}">{{ t.u.no }} {{ t.u.title }}</a>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="seg sm">
+          <a class="{{ 'on' if group != 'kind' }}" href="/kb?tab=cards&bid={{ bid }}&kind={{ kind }}&group=node{{ '&fav=1' if fav }}">按章节</a>
+          <a class="{{ 'on' if group == 'kind' }}" href="/kb?tab=cards&bid={{ bid }}&kind={{ kind }}&group=kind{{ '&fav=1' if fav }}">按类型</a>
+        </div>
+        <a class="btn btn-light btn-sm" href="/kb?tab=cards&bid={{ bid }}&kind={{ kind }}&group={{ group }}&fav={{ 0 if fav else 1 }}">
+          <span class="kb2-box {{ 'on' if fav }}"></span> 只看收藏</a>
+        <span class="kb2-lbl">共 {{ book_cards|length }} 张</span>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="kbFold(1)">全部展开</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="kbFold(0)">全部收起</button>
+      </div>
+    </div>
+
+    {% if q %}<div class="kb2-tip">搜索「{{ q }}」命中 {{ book_cards|length }} 张卡片{% if hit_points %}、{{ hit_points|length }} 个知识点{% endif %}</div>{% endif %}
+
+    <div class="kb-groups" id="kbGroups">
+      {% for g in cgroups %}
+      <div class="kb-grp">
+        <div class="kb-grp-h">
+          <div class="kb-grp-t">{{ ICON.chevron|safe }}
+            {% if g.color %}<span class="kb-tdot" style="background:{{ g.color }}"></span>{% endif %}
+            <b>{{ g.name }}</b><span class="num">{{ g.cnt }} 张</span></div>
+          <div class="ln"></div>
+        </div>
+        <div class="kb2-grid">
+          {% for c in g.cards %}
+          <div class="kb2-card">
+            <div class="kb2-k"><i style="background:{{ c.color }}"></i>{{ c.kind }}
+              <div class="grow"></div>
+              <form method="post" action="/kb/fav/{{ c.id }}">
+                <button class="kb2-star {{ 'on' if c.fav }}" type="submit" title="收藏">{{ ICON.star|safe }}</button></form>
+            </div>
+            <a class="t" href="/kb/card/{{ c.id }}">{{ c.title }}</a>
+            <div class="b">{{ body(c.body) }}</div>
+            <div class="f">{{ c.nno or c.uno }}{% if c.ntitle %} {{ c.ntitle }}{% endif %}</div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+      {% if not cgroups %}<div class="panel muted" style="padding:22px">没有符合条件的卡片{% if fav %}（试试点掉「只看收藏」）{% endif %}。</div>{% endif %}
+    </div>
+
+  {% elif tab == 'mastery' %}
+    <div class="kb2-fbar">
+      <div class="chips">
+        <a class="{{ 'on' if not mcid }}" href="/kb?tab=mastery&bid={{ bid }}&days={{ days }}">全部班级</a>
+        {% for c in classes %}
+        <a class="{{ 'on' if mcid == c.id }}" href="/kb?tab=mastery&bid={{ bid }}&days={{ days }}&mcid={{ c.id }}">
+          <span class="cdot" style="background:{{ CC[loop.index0 % 5] }}"></span>{{ c.name }}</a>
+        {% endfor %}
+      </div>
+      <span class="kb2-vl"></span>
+      <div class="chips">
+        <a class="{{ 'on' if days == -1 }}" href="/kb?tab=mastery&bid={{ bid }}&days=-1{{ '&mcid=' ~ mcid if mcid }}">本学期</a>
+        <a class="{{ 'on' if days == 30 }}" href="/kb?tab=mastery&bid={{ bid }}&days=30{{ '&mcid=' ~ mcid if mcid }}">最近 30 天</a>
+        <a class="{{ 'on' if not days }}" href="/kb?tab=mastery&bid={{ bid }}{{ '&mcid=' ~ mcid if mcid }}">全部</a>
+      </div>
+      <div class="grow"></div>
+      <span class="muted" style="font-size:12px">掌握率 = 这个知识点下所有题的批改正确率</span>
+    </div>
+
+    <div class="kb-stats">
+      <div class="kb-st">
+        <div class="k">知识点</div>
+        <div class="v">{{ mstat.n_point }}</div>
+        <div class="s">知识体系里最末一级的节点</div>
+      </div>
+      <div class="kb-st">
+        <div class="k">题库里有题</div>
+        <div class="v">{{ mstat.n_withq }}<small>/ {{ mstat.n_point }}</small></div>
+        <div class="s">还有 {{ mstat.n_point - mstat.n_withq }} 个知识点没题</div>
+      </div>
+      <div class="kb-st">
+        <div class="k">有学情数据的</div>
+        <div class="v">{{ mstat.n_withans }}</div>
+        <div class="s">来自 {{ mstat.n_ans }} 人次的批改</div>
+      </div>
+      <div class="kb-st">
+        <div class="k">薄弱的知识点</div>
+        <div class="v" style="color:{{ '#c23a2e' if mstat.n_weak else '' }}">{{ mstat.n_weak }}</div>
+        <div class="s">得分率低于 60%</div>
+      </div>
+    </div>
+
+    <div class="kb-learn">
+      <div class="panel">
+        <div class="panel-title">各章节掌握情况</div>
+        <div class="kb2-note">每一章 / 一节里所有批改过的题合在一起算；点一下去看这部分的章节点。</div>
+        {% for ch in mstat.chapters %}
+        {% if ch.rate is not none %}
+        <div class="kb2-ch">
+          <a class="nm" href="/kb?tab=sys&bid={{ bid }}&uid={{ ch.uid }}"><b>{{ ch.no }}</b> {{ ch.title }}</a>
+          <div class="kb-rate {{ rcls(ch.rate) }}"><i><em style="width:{{ ch.rate }}%"></em></i><b style="color:{{ rcolor(ch.rate) }}">{{ ch.rate }}%</b></div>
+        </div>
+        {% for n in mstat.nodes if n.uid == ch.uid and n.rate is not none %}
+        <div class="kb2-ch sub">
+          <a class="nm" href="/kb?tab=sys&bid={{ bid }}&uid={{ ch.uid }}&nid={{ n.id }}">{{ n.no }} {{ n.title }}</a>
+          <div class="kb-rate {{ rcls(n.rate) }}"><i><em style="width:{{ n.rate }}%"></em></i><b style="color:{{ rcolor(n.rate) }}">{{ n.rate }}%</b></div>
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% endfor %}
+        {% if not mstat.n_withans %}<div class="muted" style="font-size:13px;padding:8px 0">还没有批改过任何带知识点的题，先去「批改」录一遍。</div>{% endif %}
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">最需要补的知识点</div>
+        <div class="kb2-note">得分率最低的几个，可以直接出一份巩固练习。</div>
+        {% for r in mstat.weak %}
+        <div class="kb-weak">
+          <a class="nm" href="/kb?tab=sys&bid={{ bid }}&uid={{ r.p.uid }}&nid={{ r.p.npk }}">{{ r.p.title }}<small class="muted">{{ r.p.uno }} · {{ r.p.nno }}</small></a>
+          <b style="color:{{ rcolor(r.rate) }}">{{ r.rate }}%</b>
+          <a class="btn btn-ghost btn-sm" href="/qbank">出练习</a>
+        </div>
+        {% endfor %}
+        {% if mstat.weak %}{% else %}<div class="muted" style="font-size:13px;padding:10px 0">还没有低于 60% 的知识点。</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="panel" style="padding:0;overflow:hidden">
+      <div class="kb2-mwrap">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>知识点</th><th>学习要求</th><th class="r">批改过的题</th><th class="r">作答人次</th>
+              <th style="min-width:150px">得分率</th>
+              {% for c in classes %}<th class="r"><span class="cdot" style="background:{{ CC[loop.index0 % 5] }}"></span> {{ c.name }}</th>{% endfor %}
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in mstat.rows_sorted %}
+            <tr>
+              <td><div class="kb-tn"><b>{{ r.p.title }}</b><span class="muted">{{ r.p.uno }} · {{ r.p.nno }}</span></div></td>
+              <td>
+                <form method="post" action="/kb/point/{{ r.p.id }}/req">
+                  <select class="kb2-req" name="req" onchange="this.form.submit()" title="学习要求，点一下改">
+                    {% for q in reqs %}<option {{ 'selected' if (r.p.req or '理解') == q }}>{{ q }}</option>{% endfor %}
+                  </select>
+                </form>
+              </td>
+              <td class="r">{{ r.nq }}</td>
+              <td class="r">{{ r.nans }}</td>
+              <td><div class="kb-rate {{ rcls(r.rate) }}"><i><em style="width:{{ r.rate or 0 }}%"></em></i><b style="color:{{ rcolor(r.rate) }}">{{ (r.rate ~ '%') if r.rate is not none else '—' }}</b></div></td>
+              {% for c in classes %}
+              <td class="r" style="color:{{ rcolor(r.per.get(c.id)) }}">{{ (r.per[c.id] ~ '%') if r.per.get(c.id) is not none else '—' }}</td>
+              {% endfor %}
+              <td class="r"><a class="btn btn-ghost btn-sm" href="/qbank">出练习</a></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {% if mstat.noq %}
+    <div class="panel" style="margin-top:14px">
+      <div class="kb-sec-h">
+        <div class="panel-title">题库里还没有题的知识点（{{ mstat.noq|length }} 个）</div>
+        <div class="grow"></div>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('kbNoq').classList.toggle('all')">全部显示</button>
+      </div>
+      <div class="kb2-note">点一个去建题，建完这里就会自动算掌握率。</div>
+      <div class="chips kb2-noq" id="kbNoq">
+        {% for t in mstat.noq %}<a href="/qbank/new?kp={{ t|urlencode }}">{{ t }}</a>{% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+  {% else %}
+    <div class="panel kb-head">
+      <div class="kb-crumb"><span>{{ book.name if book else '' }}</span>{{ ICON.chevron|safe }}<b>工作手册</b></div>
+      <div class="kb-title"><h2>工作手册</h2><span class="tag gray">按章归档</span></div>
+      <div class="kb-goal"><b>这是什么</b>这一章怎么讲、学生容易错在哪，按章记在这里。这一版先把位置留出来。</div>
+    </div>
+    <div class="panel muted" style="padding:22px">还没有内容。</div>
+  {% endif %}
+  </section>
+</div>
+{% endif %}
+
+<!-- ============ 弹窗 ============ -->
+<div class="mask" id="mask" hidden></div>
+
+<div class="modal kb2-dlg" id="dlgCard" hidden>
+  <form method="post" action="/kb/card/new">
+    <div class="modal-head"><b>新建知识卡片</b><div class="grow"></div>
+      <button type="button" class="btn btn-ghost btn-sm" data-close>{{ ICON.x|safe }}</button></div>
+    <div class="modal-body">
+      <div class="field"><label>类型<span class="req">*</span></label>
+        <div class="chips kb2-kinds">
+          {% for k in kinds %}
+          <button type="button" class="kb2-kd {{ 'on' if loop.first }}" data-v="{{ k }}"><i style="background:{{ kbcolor[k] }}"></i>{{ k }}</button>
+          {% endfor %}
+        </div>
+        <input type="hidden" name="kind" value="{{ kinds[0] }}">
+      </div>
+      <div class="row2">
+        <div class="field"><label>标题<span class="req">*</span></label>
+          <input class="inp" name="title" required placeholder="给卡片起个名字，如：平方差公式"></div>
+        <div class="field"><label>挂在哪个知识点<span class="req">*</span></label>
+          <select class="sel" name="nid">
+            <option value="0">{{ book.name if book else '' }} › {{ cur.u.no }} {{ cur.u.title }}（整章）</option>
+            {% for n in nodes %}<option value="{{ n.id }}" {{ 'selected' if nid == n.id }}>{{ n.no }} {{ n.title }}</option>{% endfor %}
+          </select></div>
+      </div>
+      <div class="field"><label>定义 / 内容<span class="req">*</span></label>
+        <div class="kb2-ta">
+          <textarea class="inp" name="body" rows="4" placeholder="如：把一个多项式化成几个整式的积的形式，叫这个多项式的因式分解。"></textarea>
+          <button type="button" class="kb2-fx" onclick="kbFx(this)" title="插入公式占位">fx 公式</button>
+        </div>
+        <div class="kb2-hint">一行一条；[-] 开头的行显示成圆点。公式用 \( \) 括起来，按原文保存。</div></div>
+      <div class="field"><label>理解要点、举例（选填）</label>
+        <div class="kb2-ta">
+          <textarea class="inp" name="note" rows="2" placeholder="如：注意与整式乘法方向相反"></textarea>
+          <button type="button" class="kb2-fx" onclick="kbFx(this)" title="插入公式占位">fx 公式</button>
+        </div></div>
+      <div class="row2">
+        <div class="field"><label>标签（选填）</label><input class="inp" name="tags" placeholder="如：中考高频、数形结合"></div>
+        <div class="field"><label>来源（选填）</label><input class="inp" name="src" placeholder="如：教材 P108、教参、2026 中考"></div>
+      </div>
+      <label class="kb2-ck"><input type="checkbox" name="again" value="1"> 保存后接着新建</label>
+      <input type="hidden" name="uid" value="{{ uid }}">
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-light" data-close>取消</button>
+      <button class="btn btn-dark" type="submit">保存</button></div>
+  </form>
+</div>
+
+<div class="modal kb2-dlg sm" id="dlgUnitAttr" hidden>
+  <form method="post" action="/kb/unit/{{ uid }}/save">
+    <div class="modal-head"><b>这一章的属性</b><div class="grow"></div>
+      <button type="button" class="btn btn-ghost btn-sm" data-close>{{ ICON.x|safe }}</button></div>
+    <div class="modal-body">
+      <div class="row2">
+        <div class="field"><label>章号</label><input class="inp" name="no" value="{{ cur.u.no }}"></div>
+        <div class="field"><label>课时</label><input class="inp" name="hours" type="number" value="{{ cur.u.hours }}"></div>
+      </div>
+      <div class="field"><label>章名<span class="req">*</span></label><input class="inp" name="title" value="{{ cur.u.title }}" required></div>
+      <div class="field"><label>学习目标</label><textarea class="inp" name="goal" rows="3">{{ cur.u.goal or '' }}</textarea></div>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-light" data-close>取消</button>
+      <button class="btn btn-dark" type="submit">保存</button></div>
+  </form>
+</div>
+
+<div class="modal kb2-dlg sm" id="dlgUnitNew" hidden>
+  <form method="post" action="/kb/unit/new">
+    <input type="hidden" name="bid" value="{{ bid }}">
+    <div class="modal-head"><b>新建一个模块（章）</b><div class="grow"></div>
+      <button type="button" class="btn btn-ghost btn-sm" data-close>{{ ICON.x|safe }}</button></div>
+    <div class="modal-body">
+      <div class="row2">
+        <div class="field"><label>章号</label><input class="inp" name="no" placeholder="第十六章"></div>
+        <div class="field"><label>课时</label><input class="inp" name="hours" type="number" value="4"></div>
+      </div>
+      <div class="field"><label>章名<span class="req">*</span></label><input class="inp" name="title" required placeholder="二次根式"></div>
+      <div class="field"><label>学习目标</label><textarea class="inp" name="goal" rows="2"></textarea></div>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-light" data-close>取消</button>
+      <button class="btn btn-dark" type="submit">加上去</button></div>
+  </form>
+</div>
+
+<div class="modal kb2-dlg sm" id="dlgNode" hidden>
+  <form method="post" action="/kb/node/new">
+    <input type="hidden" name="uid" value="{{ uid }}">
+    <div class="modal-head"><b>加一节</b><div class="grow"></div>
+      <button type="button" class="btn btn-ghost btn-sm" data-close>{{ ICON.x|safe }}</button></div>
+    <div class="modal-body">
+      <div class="row2">
+        <div class="field"><label>节号</label><input class="inp" name="no" placeholder="11.4"></div>
+        <div class="field"><label>节名<span class="req">*</span></label><input class="inp" name="title" required placeholder="三角形的外角"></div>
+      </div>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-light" data-close>取消</button>
+      <button class="btn btn-dark" type="submit">加上去</button></div>
+  </form>
+</div>
+
+<div class="modal kb2-dlg sm" id="dlgPoint" hidden>
+  <form method="post" action="/kb/point/new">
+    <div class="modal-head"><b>加知识点</b><div class="grow"></div>
+      <button type="button" class="btn btn-ghost btn-sm" data-close>{{ ICON.x|safe }}</button></div>
+    <div class="modal-body">
+      <div class="field"><label>挂到哪一节<span class="req">*</span></label>
+        <select class="sel" name="nid" required>
+          {% for n in nodes %}<option value="{{ n.id }}" {{ 'selected' if nid == n.id }}>{{ n.no }} {{ n.title }}</option>{% endfor %}
+        </select></div>
+      <div class="field"><label>知识点<span class="req">*</span></label><input class="inp" name="title" required placeholder="三角形的稳定性"></div>
+      <div class="field"><label>标签</label>
+        <div class="chips">{% for t in tags %}<button type="button" class="kb2-kd" data-v="{{ t }}">{{ t }}</button>{% endfor %}</div>
+        <input type="hidden" name="tags" value="">
+      </div>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-light" data-close>取消</button>
+      <button class="btn btn-dark" type="submit">加上去</button></div>
+  </form>
+</div>
+
+<div class="modal kb2-dlg sm" id="dlgBook" hidden>
+  <form method="post" action="/kb/book/new">
+    <div class="modal-head"><b>新建一册</b><div class="grow"></div>
+      <button type="button" class="btn btn-ghost btn-sm" data-close>{{ ICON.x|safe }}</button></div>
+    <div class="modal-body">
+      <div class="field"><label>教材名<span class="req">*</span></label><input class="inp" name="name" required placeholder="八年级上册"></div>
+      <div class="row2">
+        <div class="field"><label>年级</label><input class="inp" name="grade" placeholder="八年级"></div>
+        <div class="field"><label>册</label><input class="inp" name="term" placeholder="上册"></div>
+      </div>
+      <div class="field"><label>学科</label><input class="inp" name="subject" value="{{ cfg.subject }}"></div>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-light" data-close>取消</button>
+      <button class="btn btn-dark" type="submit">建这本教材</button></div>
+  </form>
+</div>
+
+<div class="modal kb2-dlg" id="dlgOutline" hidden>
+  <form method="post" action="/kb/outline">
+    <input type="hidden" name="bid" value="{{ bid }}">
+    <div class="modal-head"><b>粘贴目录大纲</b><div class="grow"></div>
+      <button type="button" class="btn btn-ghost btn-sm" data-close>{{ ICON.x|safe }}</button></div>
+    <div class="modal-body">
+      <div class="kb2-hint" style="margin:0 0 8px">一行一条，自动分层：「第十一章 三角形」建成一章、「11.1 与三角形有关的线段」建成一节、其余的行建成知识点。</div>
+      <textarea class="inp" name="text" rows="10" placeholder="第十一章 三角形&#10;11.1 与三角形有关的线段&#10;三角形的边&#10;三角形的高、中线与角平分线&#10;11.2 与三角形有关的角&#10;三角形的内角和"></textarea>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-light" data-close>取消</button>
+      <button class="btn btn-dark" type="submit">建体系</button></div>
+  </form>
+</div>
+
+<div class="modal kb2-dlg" id="dlgAI" hidden>
+  <form method="post" action="/kb/ai/gen">
+    <input type="hidden" name="bid" value="{{ bid }}">
+    <div class="modal-head"><b>AI 生成体系</b><div class="grow"></div>
+      <button type="button" class="btn btn-ghost btn-sm" data-close>{{ ICON.x|safe }}</button></div>
+    <div class="modal-body">
+      <div class="ai-state {{ 'on' if ai_on }}">
+        {% if ai_on %}
+        <span class="dot"></span>已配置模型 <b>{{ ai_model }}</b>：这次会先让模型按章节生成，失败了再退回内置模板。
+        {% else %}
+        <span class="dot"></span>还没配置模型：这次用内置教材模板生成（人教版初中数学 七上—九下），不用联网。
+        <a href="/settings" target="_blank">去配置模型</a>
+        {% endif %}
+      </div>
+
+      <div class="ai-book">
+        <span>当前教材</span>
+        <b>{{ book.name if book else '还没建教材' }}</b>
+        {% if volname %}<em>已识别为「{{ volname }}」</em>
+        {% elif book %}<em class="warn">书名里没有「七年级上册」这类字样，内置模板可能识别不出这一册</em>{% endif %}
+      </div>
+
+      <div class="ai-scope">
+        <label class="ai-opt"><input type="radio" name="use" value="auto" {{ 'checked' if not ai_on }}>
+          <span><b>按当前条件生成</b><i>配了模型用模型，没配用内置模板；已存在的章、节、知识点、卡片自动跳过，不会覆盖你手改的内容。</i></span></label>
+        <label class="ai-opt"><input type="radio" name="use" value="model" {{ 'checked' if ai_on }}>
+          <span><b>强制用模型生成</b><i>需要设置里填好接口地址、模型名和 key；模型不给结构化结果时会回退到内置模板。</i></span></label>
+        <label class="ai-opt"><input type="radio" name="use" value="template">
+          <span><b>只用内置模板</b><i>不联网，按人教初中数学目录补齐：章、节、知识点、公式定理卡片。</i></span></label>
+      </div>
+
+      <div class="kb2-hint" style="margin-top:10px">
+        生成只会「补齐缺少的」，不会删除或改写现有内容；跑完回来看提示条上的新增数量。
+      </div>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-light" data-close>取消</button>
+      <button class="btn btn-dark" type="submit">{{ ICON.spark|safe }} 开始生成</button></div>
+  </form>
+</div>
+
+<div class="modal kb2-dlg sm" id="dlgImport" hidden>
+  <form method="post" action="/kb/pack/import" enctype="multipart/form-data">
+    <input type="hidden" name="bid" value="{{ bid }}">
+    <div class="modal-head"><b>导入知识包</b><div class="grow"></div>
+      <button type="button" class="btn btn-ghost btn-sm" data-close>{{ ICON.x|safe }}</button></div>
+    <div class="modal-body">
+      <div class="kb2-hint" style="margin:0 0 10px">选一个从本系统「导出整个知识库」得到的 .json，章 / 节 / 知识点 / 卡片会追加到《{{ book.name if book else '' }}》。</div>
+      <input class="inp" type="file" name="file" accept=".json,application/json" required>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-light" data-close>取消</button>
+      <button class="btn btn-dark" type="submit">导入</button></div>
+  </form>
+</div>
+
+<div class="modal kb2-dlg" id="dlgList" hidden>
+  <div class="modal-head"><b>知识清单 · {{ cur.u.no }} {{ cur.u.title }}</b><div class="grow"></div>
+    <button type="button" class="btn btn-ghost btn-sm" onclick="window.print()">{{ ICON.print|safe }}</button>
+    <button type="button" class="btn btn-ghost btn-sm" data-close>{{ ICON.x|safe }}</button></div>
+  <div class="modal-body">
+    {% for n in nodes %}
+    <div class="kb2-lh">{{ n.no }} {{ n.title }}</div>
+    <div class="kb2-ls">
+      {% for g in groups if g.node.id == n.id %}
+        {% for c in g.cards %}<div>· {{ c.title }}<span class="muted">（{{ c.kind }}）</span></div>{% endfor %}
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra %}
+<script>
+(function () {
+  var mask = document.getElementById('mask');
+  function closeAll() {
+    document.querySelectorAll('.kb2-dlg').forEach(function (d) { d.hidden = true; });
+    if (mask) mask.hidden = true;
+  }
+  window.openDlg = function (sel) {
+    closeAll();
+    var d = document.querySelector(sel);
+    if (!d) return;
+    d.hidden = false;
+    if (mask) mask.hidden = false;
+  };
+  document.querySelectorAll('[data-dlg]').forEach(function (b) {
+    b.addEventListener('click', function (e) { e.preventDefault(); openDlg(b.dataset.dlg); });
+  });
+  document.querySelectorAll('[data-close]').forEach(function (b) {
+    b.addEventListener('click', closeAll);
+  });
+  if (mask) mask.addEventListener('click', closeAll);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); });
+
+  // 卡片类型单选
+  document.querySelectorAll('.kb2-kinds').forEach(function (box) {
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('.kb2-kd');
+      if (!b) return;
+      box.querySelectorAll('.kb2-kd').forEach(function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+      var inp = box.parentElement.querySelector('input[name="kind"]');
+      if (inp) inp.value = b.dataset.v;
+    });
+  });
+  // 下拉菜单
+  document.querySelectorAll('.kb2-ddb').forEach(function (b) {
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var dd = b.parentElement;
+      document.querySelectorAll('.kb2-dd.open').forEach(function (x) { if (x !== dd) x.classList.remove('open'); });
+      dd.classList.toggle('open');
+    });
+  });
+  document.addEventListener('click', function () {
+    document.querySelectorAll('.kb2-dd.open').forEach(function (x) { x.classList.remove('open'); });
+  });
+  // 全屏
+  window.kbFull = function () {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen();
+  };
+  // fx：在光标处插一对公式括号
+  window.kbFx = function (btn) {
+    var ta = btn.parentElement.querySelector('textarea');
+    if (!ta) return;
+    var s = ta.selectionStart || 0, e = ta.selectionEnd || 0, v = ta.value;
+    ta.value = v.slice(0, s) + '\\( \\)' + v.slice(e);
+    ta.focus();
+    ta.selectionStart = ta.selectionEnd = s + 3;
+  };
+  // 卡片分组展开 / 收起
+  window.kbFold = function (open) {
+    document.querySelectorAll('#kbGroups .kb-grp').forEach(function (g) {
+      g.classList.toggle('shut', !open);
+    });
+  };
+  {% if request.query_params.get('new') %}openDlg('#dlgCard');{% endif %}
+  {% if request.query_params.get('ai') %}openDlg('#dlgAI');{% endif %}
+})();
+</script>
+{% endblock %}

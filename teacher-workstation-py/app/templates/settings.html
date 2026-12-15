@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block title %}设置{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">设置</h1>
+    <div class="page-desc">教师信息、数据备份</div>
+  </div>
+</div>
+
+<div class="cards two">
+  <div class="panel">
+    <div class="panel-title">教师信息</div>
+    <div class="panel-sub">显示在侧边栏和班级大屏上</div>
+    <form method="post" action="/settings/save">
+      <div class="row2">
+        <div class="field"><label>姓名</label><input class="inp" name="teacher" value="{{ cfg.teacher }}"></div>
+        <div class="field"><label>任教学科</label><input class="inp" name="subject" value="{{ cfg.subject }}"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>学校</label><input class="inp" name="school" value="{{ cfg.school }}"></div>
+        <div class="field"><label>年级</label><input class="inp" name="grade" value="{{ cfg.grade }}"></div>
+      </div>
+      <div class="field"><label>学期</label><input class="inp" name="term" value="{{ cfg.term }}"></div>
+      <button class="btn btn-dark" type="submit">保存</button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">数据</div>
+    <div class="panel-sub">全部数据在 data/workstation.db（SQLite），拷走就是备份</div>
+    <div class="list">
+      <div><span>数据库文件</span><span class="v" style="font-size:12px;font-weight:400">data/workstation.db</span></div>
+      <div><span>班级 / 学生</span><span class="v">{{ classes|length }} / {{ stu_total }}</span></div>
+      <div><span>数据格式</span><span class="v" style="font-size:12px;font-weight:400">SQLite + JSON 导出</span></div>
+    </div>
+    <div class="hstack sec-gap">
+      <a class="btn btn-light" href="/export">{{ ICON.down|safe }} 导出 JSON 备份</a>
+    </div>
+    <div class="hr"></div>
+    <div class="muted" style="font-size:12.5px;line-height:1.9">
+      这个版本是 FastAPI + Jinja2 服务端渲染，页面结构与视觉沿用原版单文件应用；<br>
+      数据存在服务端，换浏览器、换电脑都不会丢；<br>
+      局域网共享：<code>python -m uvicorn app.main:app --host 0.0.0.0 --port 8770</code>
+    </div>
+  </div>
+</div>
+
+<div class="panel sec-gap">
+  <div class="panel-title">AI 模型</div>
+  <div class="panel-sub">填 OpenAI 兼容的接口就能让知识库「AI 生成体系」用模型来生成；不填也能用，会走内置教材模板</div>
+  <form method="post" action="/settings/save">
+    <input type="hidden" name="teacher" value="{{ cfg.teacher }}">
+    <input type="hidden" name="subject" value="{{ cfg.subject }}">
+    <input type="hidden" name="school" value="{{ cfg.school }}">
+    <input type="hidden" name="term" value="{{ cfg.term }}">
+    <input type="hidden" name="grade" value="{{ cfg.grade }}">
+    <div class="row2">
+      <div class="field"><label>接口地址</label>
+        <input class="inp" name="ai_base" value="{{ cfg.ai_base }}" placeholder="http://127.0.0.1:11434/v1 或 https://api.xxx.com/v1"></div>
+      <div class="field"><label>模型名</label>
+        <input class="inp" name="ai_model" value="{{ cfg.ai_model }}" placeholder="gpt-4o-mini / qwen2.5-7b-instruct"></div>
+    </div>
+    <div class="field"><label>API Key</label>
+      <input class="inp" name="ai_key" value="{{ cfg.ai_key }}" placeholder="sk-…（本地模型可以留空）" autocomplete="off"></div>
+    <div class="hstack" style="margin-top:12px">
+      <button class="btn btn-dark" type="submit">保存</button>
+      <button class="btn btn-light" type="button" id="aiTest">测一下连通</button>
+      <span class="muted" id="aiTestMsg" style="font-size:12.5px"></span>
+    </div>
+  </form>
+  <div class="hr"></div>
+  <div class="muted" style="font-size:12.5px;line-height:1.9">
+    地址写到 <code>/v1</code> 这一级就行，程序自己拼 <code>/chat/completions</code>；<br>
+    本地跑 Ollama 就是 <code>http://127.0.0.1:11434/v1</code>，模型名 <code>qwen2.5:7b</code> 这类。
+  </div>
+</div>
+
+<div class="panel sec-gap">
+  <div class="panel-title">教室视角</div>
+  <div class="panel-sub">课堂首页和教室大屏的看向方式；顶部「学生视角 / 老师视角」按钮可以一键切换</div>
+  <form method="post" action="/settings/save">
+    <input type="hidden" name="teacher" value="{{ cfg.teacher }}">
+    <input type="hidden" name="subject" value="{{ cfg.subject }}">
+    <input type="hidden" name="school" value="{{ cfg.school }}">
+    <input type="hidden" name="term" value="{{ cfg.term }}">
+    <input type="hidden" name="grade" value="{{ cfg.grade }}">
+    <input type="hidden" name="ai_base" value="{{ cfg.ai_base }}">
+    <input type="hidden" name="ai_key" value="{{ cfg.ai_key }}">
+    <input type="hidden" name="ai_model" value="{{ cfg.ai_model }}">
+    <div class="view-pick">
+      <label class="view-card">
+        <input type="radio" name="view" value="student" {{ 'checked' if (cfg.view or 'student') == 'student' }}>
+        <span class="view-thumb">
+          <svg viewBox="0 0 120 76" aria-hidden="true">
+            <rect x="6" y="6" width="108" height="20" rx="4" fill="#2c3c3a"/>
+            <rect x="14" y="12" width="34" height="8" rx="2" fill="#e9e4d6" opacity=".65"/>
+            <rect x="54" y="12" width="20" height="8" rx="2" fill="#e9e4d6" opacity=".4"/>
+            <circle cx="60" cy="32" r="4.4" fill="#3d4a6b"/>
+            <rect x="52" y="36" width="16" height="7" rx="3" fill="#3d4a6b"/>
+            <g fill="#9aa3b2"><circle cx="24" cy="50" r="4"/><circle cx="44" cy="50" r="4"/><circle cx="76" cy="50" r="4"/><circle cx="96" cy="50" r="4"/><circle cx="24" cy="66" r="4"/><circle cx="44" cy="66" r="4"/><circle cx="76" cy="66" r="4"/><circle cx="96" cy="66" r="4"/></g>
+          </svg>
+        </span>
+        <span class="view-txt"><b>学生视角</b><i>讲台在上方，从前排身后看黑板</i></span>
+      </label>
+      <label class="view-card">
+        <input type="radio" name="view" value="teacher" {{ 'checked' if (cfg.view or 'student') == 'teacher' }}>
+        <span class="view-thumb">
+          <svg viewBox="0 0 120 76" aria-hidden="true">
+            <rect x="6" y="6" width="108" height="18" rx="4" fill="#2c3c3a"/>
+            <rect x="14" y="12" width="30" height="7" rx="2" fill="#e9e4d6" opacity=".6"/>
+            <g fill="#8f97a6"><circle cx="24" cy="34" r="4"/><circle cx="44" cy="34" r="4"/><circle cx="76" cy="34" r="4"/><circle cx="96" cy="34" r="4"/><circle cx="24" cy="50" r="4"/><circle cx="44" cy="50" r="4"/><circle cx="76" cy="50" r="4"/><circle cx="96" cy="50" r="4"/></g>
+            <circle cx="60" cy="57" r="4.4" fill="#3d4a6b"/>
+            <rect x="52" y="61" width="16" height="7" rx="3" fill="#3d4a6b"/>
+          </svg>
+        </span>
+        <span class="view-txt"><b>老师视角</b><i>讲台在下方，学生面朝你，上方是后黑板</i></span>
+      </label>
+    </div>
+    <button class="btn btn-dark" type="submit">保存视角</button>
+  </form>
+</div>
+<style>
+.view-pick{display:flex;gap:12px;flex-wrap:wrap;margin:4px 0 14px}
+.view-card{display:flex;align-items:center;gap:12px;padding:10px 14px 10px 10px;border:1.4px solid rgba(20,26,38,.1);
+  border-radius:14px;background:#fff;cursor:pointer;transition:.16s;min-width:290px}
+.view-card:hover{border-color:rgba(20,26,38,.22)}
+.view-card:has(input:checked){border-color:#151514;background:#fbfaf7;box-shadow:0 2px 10px rgba(20,26,38,.07)}
+.view-card input{display:none}
+.view-thumb{width:120px;height:76px;border-radius:10px;overflow:hidden;background:#f4f2ec;flex:none;border:1px solid rgba(20,26,38,.07)}
+.view-thumb svg{width:100%;height:100%;display:block}
+.view-txt{display:flex;flex-direction:column;gap:3px}
+.view-txt b{font-size:13.5px;font-weight:600;color:#151514}
+.view-txt i{font-style:normal;font-size:12px;color:#7d8493;line-height:1.5}
+</style>
+
+<div class="panel sec-gap">
+  <div class="panel-title">作息时间表</div>
+  <div class="panel-sub">教室大屏的「距下课 X 分钟」「第几节」都按这张表算；一行一节，最后一节通常是课后服务。开始要早于结束</div>
+  <form method="post" action="/settings/bell">
+    <div class="bell-grid" id="bellRows">
+      {% for b in bell %}
+      <div class="bell-row">
+        <span class="bell-no">{{ loop.index }}</span>
+        <input class="inp" type="time" name="bs" value="{{ b.s }}">
+        <span class="bell-dash">—</span>
+        <input class="inp" type="time" name="be" value="{{ b.e }}">
+        <button type="button" class="btn btn-light btn-sm bell-del">删除</button>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="hstack" style="margin-top:12px">
+      <button class="btn btn-dark" type="submit">保存作息</button>
+      <button class="btn btn-light" type="button" id="bellAdd">＋ 加一节</button>
+      <span class="muted" style="font-size:12.5px">最多 12 节</span>
+    </div>
+  </form>
+</div>
+
+<script>
+(function () {
+  var btn = document.getElementById('aiTest');
+  if (!btn) return;
+  var msg = document.getElementById('aiTestMsg');
+  btn.addEventListener('click', function () {
+    msg.textContent = '测试中…';
+    fetch('/kb/ai/test', { method: 'POST' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { msg.textContent = (d.ok ? '✓ ' : '✗ ') + d.msg; })
+      .catch(function () { msg.textContent = '✗ 请求失败'; });
+  });
+})();
+</script>
+<script>
+(function () {
+  var box = document.getElementById('bellRows');
+  if (!box) return;
+  function renum() {
+    [].forEach.call(box.children, function (r, i) {
+      var n = r.querySelector('.bell-no');
+      if (n) n.textContent = i + 1;
+    });
+  }
+  document.getElementById('bellAdd').addEventListener('click', function () {
+    if (box.children.length >= 12) return;
+    var d = document.createElement('div');
+    d.className = 'bell-row';
+    d.innerHTML = '<span class="bell-no"></span>' +
+      '<input class="inp" type="time" name="bs" value="">' +
+      '<span class="bell-dash">—</span>' +
+      '<input class="inp" type="time" name="be" value="">' +
+      '<button type="button" class="btn btn-light btn-sm bell-del">删除</button>';
+    box.appendChild(d);
+    renum();
+  });
+  box.addEventListener('click', function (e) {
+    if (e.target && e.target.classList.contains('bell-del')) {
+      e.target.parentNode.remove();
+      renum();
+    }
+  });
+})();
+</script>
+{% endblock %}

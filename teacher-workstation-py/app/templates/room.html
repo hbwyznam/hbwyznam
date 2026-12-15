@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ cls_name }} · 教室大屏</title>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/extra.css">
+<link rel="stylesheet" href="/static/room-pick.css?v=5">
+<link rel="stylesheet" href="/static/stu-hover.css?v=9">
+<link rel="stylesheet" href="/static/stu-page.css?v=5">
+<link rel="stylesheet" href="/static/room-hw.css?v=1">
+  <link rel="stylesheet" href="/static/room-honor.css?v=2">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#f2f0ec}
+.room-stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(120% 90% at 50% 0,#fcfbf9 0%,#eeece7 70%,#e7e4de 100%)}
+.room-inner{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.room-inner svg.scene-svg{width:100%;height:100%;display:block}
+.room-hud{position:fixed;right:18px;top:16px;display:flex;align-items:center;gap:2px;
+  padding:5px;border-radius:999px;background:rgba(255,255,255,.84);
+  -webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);
+  box-shadow:0 6px 26px rgba(20,26,38,.15),inset 0 0 0 1px rgba(255,255,255,.75);
+  opacity:0;transform:translateY(-6px);transition:opacity .25s,transform .25s;z-index:20}
+body.show-hud .room-hud{opacity:1;transform:none}
+.hud-grp{display:flex;align-items:center;gap:2px}
+.hud-sep{width:1px;height:20px;background:rgba(20,26,38,.11);margin:0 4px;display:block}
+.hud-btn{height:34px;padding:0 12px;border:0;border-radius:999px;background:transparent;
+  display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:13px;color:#3b3b3a;
+  text-decoration:none;cursor:pointer;transition:background .16s,color .16s,transform .12s}
+.hud-btn:hover{background:rgba(20,26,38,.08);color:#151514}
+.hud-btn:active{transform:scale(.95)}
+.hud-btn.ico{width:34px;padding:0;justify-content:center}
+.hud-btn svg,.hud-btn .hb-ico svg{width:17px;height:17px;display:block;flex:none}
+.hud-btn.ico svg{width:18px;height:18px}
+.hud-btn .i-collapse{display:none}
+body.is-full .hud-btn .i-collapse{display:block}
+body.is-full .hud-btn .i-expand{display:none}
+.room-tip{position:fixed;left:18px;bottom:16px;font:inherit;font-size:12px;color:#a9a7a1;z-index:20;
+  opacity:0;transition:opacity .25s;pointer-events:none}
+body.show-hud .room-tip{opacity:1}
+.room-pop{position:fixed;left:50%;bottom:30px;transform:translate(-50%,18px);opacity:0;pointer-events:none;
+  transition:transform .18s,opacity .18s;background:#fff;border-radius:16px;
+  box-shadow:0 14px 44px rgba(0,0,0,.20);padding:14px 16px 15px;z-index:30;min-width:330px}
+.room-pop.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.room-pop .pop-h{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+.room-pop .pop-h b{font-size:15px;color:#1b1b1a}
+.room-pop .pop-h i{font-style:normal;font-size:12px;color:#8b8a85}
+.room-pop .pop-b{display:flex;gap:6px;flex-wrap:wrap}
+.room-pop form{margin:0}
+.room-pop button{height:32px;padding:0 14px;border-radius:999px;border:1px solid #e2e1dd;
+  background:#faf9f7;font:inherit;font-size:13px;color:#3b3b3a;cursor:pointer}
+.room-pop button:hover{background:#f1f0ec}
+.room-pop button.on{background:#1f63c7;border-color:#1f63c7;color:#fff}
+.room-pop button.clr{color:#a33}
+.scene-svg .seat{cursor:pointer}
+.scene-svg .seat:hover .hit{fill:rgba(47,127,240,.07)}
+.scene-svg .seat.empty.quiet .add{display:none}
+.scene-svg .board-act{cursor:pointer}
+.scene-svg .board-act .board-hit{transition:fill .16s}
+.scene-svg .board-act:hover .board-hit{fill:rgba(255,255,255,.09)}
+/* ---- 随机点名：滚动高亮 + 定格光环 + 学生浮窗 ---- */
+.hud-btn.rk-roll{background:#171717;color:#fff;font-weight:500;padding:0 14px}
+.hud-btn.rk-roll:hover{background:#333;color:#fff}
+.hud-btn.rk-roll .hb-ico svg{width:16px;height:16px}
+body.is-auto .room-hud,.room-hud.is-auto{opacity:1 !important;transform:none !important}
+</style>
+</head>
+<body>
+<div class="room-stage"><div class="room-inner" id="roomInner"></div></div>
+
+<div class="room-hud">
+  <div class="hud-grp">
+    <a class="hud-btn" href="/honor?auto=12" title="数据轮播大屏"><span class="hb-ico">{{ ICON.medal|safe }}</span><span>数据轮播</span></a>
+    <a class="hud-btn" href="/" title="回到工作台"><span class="hb-ico">{{ ICON.home|safe }}</span><span>工作台</span></a>
+    <a class="hud-btn ico" href="/seats?cid={{ cid }}" title="手动排座（拖动换座）"><span class="hb-ico">{{ ICON.grid|safe }}</span></a>
+    <a class="hud-btn" id="btnView" href="/view/toggle?to={{ 'teacher' if (cfg.view or 'student') == 'student' else 'student' }}&back=/room&cid={{ cid }}" title="切换教室视角：学生视角（讲台在上方）/ 老师视角（讲台在下方）"><span class="hb-ico">{{ ICON.swap|safe }}</span><span>{{ '学生视角' if (cfg.view or 'student') == 'student' else '老师视角' }}</span></a>
+  </div>
+  <i class="hud-sep"></i>
+  <div class="hud-grp">
+    <button class="hud-btn rk-roll" id="btnRoll" title="随机点名（空格）"><span class="hb-ico">{{ ICON.users|safe }}</span><span>随机点名</span></button>
+  </div>
+  <i class="hud-sep"></i>
+  <div class="hud-grp">
+    <button class="hud-btn ico" id="btnReload" title="刷新（R）">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.6A8 8 0 1 0 18.6 17.4"/><path d="M20.2 4.6V11h-6.4"/></svg>
+    </button>
+    <button class="hud-btn ico" id="btnFull" title="全屏（F）">
+      <svg class="i-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5"/><path d="M20 15v5h-5"/><path d="M15 4h5v5"/><path d="M9 20H4v-5"/></svg>
+      <svg class="i-collapse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4"/><path d="M15 20v-5h5"/><path d="M20 9h-5V4"/><path d="M4 15h5v5"/></svg>
+    </button>
+  </div>
+</div>
+<div class="room-tip">空格随机点名 · 点座位可标记出勤 · 点黑板左「今日课程」看课表 · 右「今日事项」看值日 · 移动鼠标显示工具条 · F 全屏</div>
+
+<div class="room-pop" id="roomPop">
+  <div class="pop-h"><b id="popName"></b><i id="popSub"></i></div>
+  <div class="pop-b" id="popBtns"></div>
+</div>
+
+<script src="/static/room-pick.js?v=6"></script>
+<script src="/static/stu-hover.js?v=9"></script>
+<script src="/static/room-art.js?v=30"></script>
+<script src="/static/room-honor.js?v=2"></script>
+  <script src="/static/room-hw.js?v=1"></script>
+<script>window.ROOM = {{ room_json | safe }};</script>
+<script>
+(function () {
+  var R = window.ROOM;
+  var inner = document.getElementById('roomInner');
+  var skew = Date.now() - R.now;           // 服务器时间与本地时间的偏差
+  var ST = ['出勤', '迟到', '请假', '早退', '缺勤'];
+  var TONE = { '请假': 'amber', '迟到': 'blue', '早退': 'blue', '缺勤': 'red' };
+  var lastIdx = null, lastPhase = null, resizeTimer = null;
+
+  function nowDate() { return new Date(Date.now() - skew); }
+  function hm(t) { var p = String(t).split(':'); return (+p[0]) * 60 + (+p[1]); }
+  function nowMin() { var d = nowDate(); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; }
+  function cut(s, n) { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) + '…' : s; }
+  function escx(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+  // ---- 鼠标悬停学生：信息卡 ----
+  var byId = {};
+
+  function indexStudents() {
+    byId = {};
+    R.students.forEach(function (s) { byId[s.id] = s; });
+  }
+
+  // 悬停卡由 StuHover 统一处理（个人信息 + 课堂积分）
+
+
+  function bellState() {
+    var cur = nowMin();
+    for (var i = 0; i < R.bell.length; i++) {
+      var s = hm(R.bell[i].s), e = hm(R.bell[i].e);
+      if (cur >= s && cur < e) return { idx: i, phase: 'now', left: Math.max(1, Math.ceil(e - cur)) };
+      if (cur < s) return { idx: i, phase: 'before', left: Math.max(1, Math.ceil(s - cur)) };
+    }
+    return { idx: R.bell.length - 1, phase: 'end', left: 0 };
+  }
+
+  function rightLines() {
+    var L = [];
+    L.push(R.duty.length
+      ? ('值日：' + R.duty.slice(0, 3).join(' ') + (R.duty.length > 3 ? ' 等' + R.duty.length + '人' : ''))
+      : '值日：今日未排');
+    if (R.hw.length) L.push(cut(R.hw[0].subject + '：' + R.hw[0].title, 14));
+    else L.push('作业：已全部批改');
+    if (R.unit) L.push(cut('进度：' + R.unit.title, 14));
+    var leave = R.students.filter(function (s) { return R.att[s.id] === '请假'; }).length;
+    L.push(leave ? '今日：请假 ' + leave + ' 人' : '今日：全员到齐');
+    return L;
+  }
+
+  // 座位由服务端排好（/seats 里可以手动拖动），这里只按 pos 落格
+  function buildData(bs) {
+    var lay = R.layout, seats = {}, views = {};
+    R.students.forEach(function (st) {
+      if (!st.pos) return;
+      seats[st.pos] = { id: st.id, name: st.name, group: st.group || 0, gender: st.gender || 'M' };
+      var a = R.att[st.id], v = {};
+      if (a && a !== '出勤') {
+        v.chip = a; v.chipTone = TONE[a] || 'blue';
+        if (a === '请假' || a === '缺勤') v.cls = 'ghost';
+      }
+      views[st.id] = v;
+    });
+
+    var items = [], done = 0;
+    for (var i = 0; i < R.bell.length; i++) {
+      var nm = R.tt[String(i + 1)] || (i === 8 ? '课后服务' : '自习');
+      var stt = i < bs.idx ? 'past' : (i === bs.idx && bs.phase === 'now' ? 'now' : 'next');
+      if (stt === 'past') done++;
+      items.push({
+        t: (i + 1) + ' ' + nm, st: stt,
+        mine: !!(R.tt[String(i + 1)] && R.subject && R.tt[String(i + 1)] === R.subject)
+      });
+    }
+
+    var board = {
+      leftTitle: '今日课程 · ' + R.weekday, leftProg: done + '/' + R.bell.length,
+      leftItems: items, rightTitle: '今日事项', rightLines: rightLines(),
+      leftAct: '/timetable', rightAct: '/duty',
+      lTitle: '本周之星', stars: R.stars || [],
+      rTitle: '待批作业', rColor: '#14b0a6',
+      bdays: (R.hw || []).slice(0, 3).map(function (h) { return { name: h.subject, date: cut(h.title, 7) }; })
+    };
+    if (bs.phase === 'end') {
+      board.screenTop = R.cls + ' · 今日课程已结束';
+      board.screenBottom = '明天见';
+    } else {
+      var curName = R.tt[String(bs.idx + 1)] || (bs.idx === 8 ? '课后服务' : '自习');
+      board.screenTop = R.cls + ' · ' + curName;
+      board.countText = bs.phase === 'now' ? '距下课' : '距上课';
+      board.days = bs.left; board.unit = '分钟';
+      board.screenBottom = R.bell[bs.idx].s + ' - ' + R.bell[bs.idx].e;
+    }
+
+    return {
+      rows: lay.rows, pairs: lay.pairs, per: lay.per, side: { l: lay.l, r: lay.r }, extra: 0,
+      flip: R.view === 'teacher',
+      subjects: R.subjects, seats: seats, views: views, uni: '#2f7ff0', emptyCls: 'quiet',
+      hwslot: R.hwslot || null,
+      honor: R.honor || null,
+      teacher: { gender: 'F', label: R.teacher + ' · ' + (R.isHr ? '班主任' : '任课老师') },
+      board: board,
+      duty: R.duty.length ? { names: R.duty, set: true, day: '周' + R.weekday.replace('周', '') } : null
+    };
+  }
+
+  function drawClock() {
+    var gs = inner.querySelectorAll('g.clock');
+    if (!gs.length) return;
+    var d = nowDate();
+    var m = d.getMinutes() + d.getSeconds() / 60, h = (d.getHours() % 12) + m / 60;
+    for (var i = 0; i < gs.length; i++) {
+      var g = gs[i];
+      var cx = parseFloat(g.getAttribute('data-cx')) || 0;
+      var cy = parseFloat(g.getAttribute('data-cy')) || 0;
+      var hh = g.querySelector('.clock-h'), mm = g.querySelector('.clock-m');
+      if (hh) hh.setAttribute('transform', 'rotate(' + (h * 30).toFixed(2) + ' ' + cx + ' ' + cy + ')');
+      if (mm) mm.setAttribute('transform', 'rotate(' + (m * 6).toFixed(2) + ' ' + cx + ' ' + cy + ')');
+    }
+  }
+
+  function fitExtra(rows, pairs, per, side, W, H, flip) {
+    var ratio = (W - 16) / Math.max(1, H - 16);
+    var extra = 0;
+    var L0 = ART.layout(rows, pairs, 0, per, side, flip);
+    for (var k = 0; k < 5; k++) {
+      var diff = L0.H * ratio - L0.W;
+      if (Math.abs(diff) < 6) break;
+      extra = Math.max(0, extra + Math.round(diff / 2) * 2);
+      L0 = ART.layout(rows, pairs, extra, per, side, flip);
+    }
+    return extra;
+  }
+
+  function render() {
+    var bs = bellState();
+    var data = buildData(bs);
+    var stg = document.querySelector('.room-stage');
+    data.extra = fitExtra(data.rows, data.pairs, data.per, data.side, stg.clientWidth, stg.clientHeight, data.flip);
+
+    var res = ART.scene(data);
+    inner.innerHTML = res.svg;
+    var svg = inner.firstChild;
+    if (svg) svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    indexStudents();
+    drawClock();
+    bindSeats();
+    lastIdx = bs.idx; lastPhase = bs.phase;
+    window.__roomRefresh = render;
+    if (picker) picker.reset();
+  }
+
+  function tick() {
+    var bs = bellState();
+    if (bs.idx !== lastIdx || bs.phase !== lastPhase) { render(); return; }
+    var num = inner.querySelector('.scr-num');
+    if (num && bs.phase !== 'end' && String(bs.left) !== num.textContent) num.textContent = bs.left;
+    drawClock();
+  }
+
+  function bindSeats() {
+    var gs = inner.querySelectorAll('.seat');
+    for (var i = 0; i < gs.length; i++) {
+      gs[i].addEventListener('click', function () {
+        var sid = this.getAttribute('data-sid');
+        if (sid) openPop(sid);
+      });
+    }
+    // 荣誉展柜：三个相框，点开能传照片
+    var hh = inner.querySelectorAll('.hon-hit');
+    for (var m = 0; m < hh.length; m++) {
+      (function (g) {
+        g.addEventListener('click', function () {
+          if (window.RoomHonor) window.RoomHonor.open(R);
+        });
+      })(hh[m]);
+    }
+    // 作业收纳架：一格一科，点开看这一科交上来的作业
+    var hs = inner.querySelectorAll('.hwslot');
+    for (var k = 0; k < hs.length; k++) {
+      (function (g) {
+        g.addEventListener('click', function () {
+          var sub = g.getAttribute('data-hw');
+          if (sub && window.RoomHW) window.RoomHW.open(sub, R);
+        });
+      })(hs[k]);
+    }
+    // 黑板可点：左板今日课程 → 课表，右板今日事项 → 值日
+    var bs = inner.querySelectorAll('.board-act');
+    for (var j = 0; j < bs.length; j++) {
+      (function (g) {
+        g.addEventListener('click', function () {
+          var go = g.getAttribute('data-sact');
+          if (go) location.href = go;
+        });
+      })(bs[j]);
+    }
+  }
+
+  var pop = document.getElementById('roomPop');
+  var hover = null;
+  function openPop(sid) {
+    if (hover) hover.hide();
+    var st = null;
+    for (var i = 0; i < R.students.length; i++) if (String(R.students[i].id) === String(sid)) st = R.students[i];
+    if (!st) return;
+    var cur = R.att[sid] || '出勤';
+    document.getElementById('popName').textContent = st.name;
+    document.getElementById('popSub').textContent = '学号 ' + (st.no || '—') + ' · 今日 ' + cur;
+    var box = document.getElementById('popBtns');
+    box.innerHTML = '';
+    ST.forEach(function (s) {
+      var f = document.createElement('form');
+      f.method = 'post'; f.action = '/room/att';
+      f.innerHTML = '<input type="hidden" name="sid" value="' + st.id + '">' +
+                    '<input type="hidden" name="status" value="' + s + '">' +
+                    '<button type="submit" class="' + (s === cur ? 'on' : '') + '">' + s + '</button>';
+      box.appendChild(f);
+    });
+    var f2 = document.createElement('form');
+    f2.method = 'post'; f2.action = '/room/att';
+    f2.innerHTML = '<input type="hidden" name="sid" value="' + st.id + '">' +
+                   '<input type="hidden" name="status" value="清除">' +
+                   '<button type="submit" class="clr">清除标记</button>';
+    box.appendChild(f2);
+    // 档案：大屏上点学生是做出勤，档案从这里进（整张档案纸，和课堂里点学生一样）
+    var b3 = document.createElement('button');
+    b3.type = 'button'; b3.className = 'clr';
+    b3.textContent = '学生档案';
+    b3.addEventListener('click', function () {
+      pop.classList.remove('on');
+      if (hover) hover.openById(st.id);
+    });
+    box.appendChild(b3);
+    pop.classList.add('on');
+  }
+  document.addEventListener('click', function (e) {
+    if (!pop.contains(e.target) && !(e.target.closest && e.target.closest('.seat'))) pop.classList.remove('on');
+  });
+
+  // ===== 随机点名：掷骰子式滚动，最后定格一位学生（共用 room-pick.js）=====
+  var AUTO = /[?&]auto(=|&|$)/.test(location.search);
+  var picker = RoomPick.init({
+    host: inner, room: R, praise: '/room/praise',
+    onPick: function (st, g) {
+      if (st && st.id && R.att && R.att[st.id] && R.att[st.id] !== '出勤') { /* 保留原样 */ }
+    }
+  });
+  hover = StuHover.init({
+    host: inner, room: R, addUrl: '/points/add',
+    blocked: function () { return picker.busy(); }
+  });
+
+  // HUD：鼠标动就显示，3 秒后淡出
+  var hideT = null;
+  function showHud() {
+    document.body.classList.add('show-hud');
+    clearTimeout(hideT);
+    if (AUTO) return;                     // 自动演示时不自动隐藏
+    hideT = setTimeout(function () { document.body.classList.remove('show-hud'); }, 3000);
+  }
+  document.addEventListener('mousemove', showHud);
+  showHud();
+
+  document.getElementById('btnFull').addEventListener('click', function () {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen();
+  });
+  document.addEventListener('fullscreenchange', function () {
+    var on = !!document.fullscreenElement;
+    document.body.classList.toggle('is-full', on);
+    document.getElementById('btnFull').title = on ? '退出全屏（F）' : '全屏（F）';
+  });
+  document.getElementById('btnReload').addEventListener('click', function () { location.reload(); });
+
+  window.addEventListener('resize', function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(render, 220);
+  });
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'f' || e.key === 'F') document.getElementById('btnFull').click();
+    if (e.key === 'r' || e.key === 'R') location.reload();
+    if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); picker.roll(); }
+  });
+  document.getElementById('btnRoll').addEventListener('click', function () { this.blur(); picker.roll(); });
+
+  render();
+  setInterval(tick, 1000);
+  if (AUTO) {
+    document.body.classList.add('is-auto');
+    var hudEl = document.querySelector('.room-hud');
+    if (hudEl) hudEl.classList.add('is-auto');
+    setTimeout(function () { picker.roll(); }, 500);
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ cls_name }} · 手动排座</title>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/extra.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#f4f2ee;color:#2a2a29;
+  font-family:var(--sans,system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif)}
+.sz-wrap{display:flex;flex-direction:column;height:100%}
+/* 顶部工具条 */
+.sz-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 16px;
+  background:rgba(255,255,255,.9);box-shadow:0 1px 0 rgba(20,26,38,.07);z-index:5}
+.sz-t{display:flex;align-items:baseline;gap:8px;margin-right:4px}
+.sz-t b{font-size:15px}
+.sz-t span{font-size:12px;color:#8b8a85}
+.sz-lay{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sz-lay label{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:#5b5b58}
+.sz-lay input[type=number]{width:46px;height:28px;border-radius:8px;border:1px solid #e2e1dd;
+  background:#fbfaf8;text-align:center;font:inherit;font-size:13px;color:#2a2a29}
+.sz-lay select{height:28px;border-radius:8px;border:1px solid #e2e1dd;background:#fbfaf8;
+  font:inherit;font-size:12.5px;padding:0 4px;color:#2a2a29}
+.sz-act{margin-left:auto;display:flex;align-items:center;gap:6px}
+.sz-act form{margin:0}
+.sz-btn{height:30px;padding:0 12px;border-radius:9px;border:1px solid #e2e1dd;background:#fbfaf8;
+  font:inherit;font-size:12.5px;color:#3b3b3a;cursor:pointer;text-decoration:none;
+  display:inline-flex;align-items:center}
+.sz-btn:hover{background:#f2f1ed}
+.sz-btn.pri{background:#1f63c7;border-color:#1f63c7;color:#fff}
+.sz-btn.pri:hover{background:#1a56ae}
+/* 主体 */
+.sz-main{flex:1;display:flex;min-height:0}
+.sz-stage{flex:1;position:relative;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(120% 90% at 50% 0,#fcfbf9,#eeece7 70%,#e7e4de);overflow:hidden}
+.sz-stage svg.scene-svg{width:100%;height:100%;display:block}
+.sz-stage g.seat{cursor:grab}
+.sz-stage g.seat .hit{transition:fill .12s}
+.sz-stage g.seat:hover .hit{fill:rgba(47,127,240,.07)}
+.sz-stage g.seat.pick .hit{fill:rgba(31,99,199,.16)}
+.sz-stage g.seat.pick .lbl{fill:#1f63c7}
+.sz-stage g.seat.hl .hit{fill:rgba(27,175,122,.22)}
+.sz-stage g.seat.empty .add{opacity:1}
+/* 侧栏 */
+.sz-side{width:246px;flex:none;border-left:1px solid #e8e6e1;background:#fff;
+  display:flex;flex-direction:column;min-height:0}
+.sz-side h4{margin:12px 14px 8px;font-size:13px;font-weight:700;color:#3b3b3a;
+  display:flex;justify-content:space-between;align-items:baseline}
+.sz-side h4 i{font-style:normal;font-size:12px;color:#9a9a96;font-weight:500}
+.sz-bench{flex:1;overflow:auto;padding:0 12px 12px;display:flex;flex-wrap:wrap;
+  gap:6px;align-content:flex-start}
+.sz-chip{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  width:66px;height:48px;border-radius:11px;background:#f7f6f3;border:1px solid #eae8e3;
+  cursor:grab;user-select:none;transition:transform .1s,box-shadow .1s}
+.sz-chip:hover{box-shadow:0 3px 12px rgba(20,26,38,.10);transform:translateY(-1px)}
+.sz-chip b{font-size:13px;color:#2a2a29}
+.sz-chip span{font-size:11px;color:#a3a29b}
+.sz-empty{margin:2px 14px;font-size:12.5px;color:#a3a29b}
+.sz-tip{margin:0;padding:10px 14px 14px;font-size:11.5px;line-height:1.7;color:#9a9a96;
+  border-top:1px solid #f0eeea}
+/* 拖动幽灵 */
+.sz-ghost{position:fixed;z-index:99;pointer-events:none;transform:translate(-50%,-50%);
+  padding:5px 12px;border-radius:999px;background:rgba(31,99,199,.92);color:#fff;
+  font-size:13px;box-shadow:0 8px 24px rgba(31,99,199,.34)}
+/* 选中条 */
+.sz-sel{position:fixed;left:50%;bottom:22px;transform:translate(-50%,14px);opacity:0;
+  pointer-events:none;transition:.16s;display:flex;align-items:center;gap:8px;
+  background:#fff;border-radius:999px;box-shadow:0 12px 34px rgba(20,26,38,.18);
+  padding:8px 10px 8px 16px;font-size:13px;z-index:30}
+.sz-sel.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.sz-sel b{color:#1f63c7}
+.sz-sel .sz-btn{height:28px}
+</style>
+</head>
+<body>
+<div class="sz-wrap">
+  <header class="sz-bar">
+    <div class="sz-t"><b>{{ cls_name }}</b><span>排座模式</span></div>
+    <form class="sz-lay" method="post" action="/seats/layout">
+      <input type="hidden" name="cid" value="{{ cid }}">
+      <label>排 <input type="number" name="rows" value="{{ lay.rows }}" min="1" max="8"></label>
+      <label>组 <input type="number" name="pairs" value="{{ lay.pairs }}" min="1" max="8"></label>
+      <label>每桌
+        <select name="per">
+          <option value="2" {{ 'selected' if lay.per == 2 }}>2 人</option>
+          <option value="1" {{ 'selected' if lay.per == 1 }}>1 人</option>
+        </select>
+      </label>
+      <label>讲台左 <input type="number" name="sl" value="{{ lay.l }}" min="0" max="4"></label>
+      <label>讲台右 <input type="number" name="sr" value="{{ lay.r }}" min="0" max="4"></label>
+      <button class="sz-btn" type="submit">应用布局</button>
+    </form>
+    <div class="sz-act">
+      <form method="post" action="/seats/auto" onsubmit="return confirm('按学号重新排座？手动排的位置会全部清掉')">
+        <input type="hidden" name="cid" value="{{ cid }}">
+        <button class="sz-btn" type="submit">按学号重排</button>
+      </form>
+      <a class="sz-btn pri" href="/room?cid={{ cid }}" target="_blank">看大屏</a>
+      <a class="sz-btn" href="/">返回工作台</a>
+    </div>
+  </header>
+
+  <main class="sz-main">
+    <div class="sz-stage" id="szStage"><div id="szInner" style="width:100%;height:100%"></div></div>
+    <aside class="sz-side">
+      <h4>未入座 <i>{{ unseated|length }} 人</i></h4>
+      <div class="sz-bench" id="szBench">
+        {% for s in unseated %}
+        <div class="sz-chip" data-pos="x{{ s.id }}" data-sid="{{ s.id }}">
+          <b>{{ s.name }}</b><span>{{ s.no or '—' }}</span>
+        </div>
+        {% endfor %}
+        {% if not unseated %}<p class="sz-empty">所有学生都已入座</p>{% endif %}
+      </div>
+      <p class="sz-tip">拖座位上的学生到另一个座位＝互换；拖到空位＝移动；把右侧学生拖进座位＝入座。<br>也可以点一个座位再点另一个完成互换。点座位后可"移出座位"。</p>
+    </aside>
+  </main>
+</div>
+
+<div class="sz-sel" id="szSel">
+  <span id="szSelTx"></span>
+  <button class="sz-btn" id="szUnseat">移出座位</button>
+  <button class="sz-btn" id="szCancel">取消</button>
+</div>
+
+<script src="/static/room-art.js"></script>
+<script>window.SZ = {{ seats_json | safe }};</script>
+<script>
+(function () {
+  var S = window.SZ, inner = document.getElementById('szInner'), stage = document.getElementById('szStage');
+  var byId = {}, posOwner = {};
+  S.students.forEach(function (s) { byId[s.id] = s; if (s.pos) posOwner[s.pos] = s.id; });
+
+  function fitExtra(rows, pairs, per, side, W, H) {
+    var ratio = (W - 16) / Math.max(1, H - 16);
+    var extra = 0, L0 = ART.layout(rows, pairs, 0, per, side, false);
+    for (var k = 0; k < 5; k++) {
+      var diff = L0.H * ratio - L0.W;
+      if (Math.abs(diff) < 6) break;
+      extra = Math.max(0, extra + Math.round(diff / 2) * 2);
+      L0 = ART.layout(rows, pairs, extra, per, side, false);
+    }
+    return extra;
+  }
+
+  function render() {
+    var lay = S.layout, seats = {}, views = {};
+    S.students.forEach(function (st) {
+      if (!st.pos) return;
+      seats[st.pos] = { id: st.id, name: st.name, group: st.group || 0 };
+      views[st.id] = {};
+    });
+    var data = {
+      rows: lay.rows, pairs: lay.pairs, per: lay.per, side: { l: lay.l, r: lay.r }, extra: 0,
+      subjects: [], seats: seats, views: views, uni: '#2f7ff0',
+      teacher: { gender: 'F', label: S.teacher + ' · ' + (S.isHr ? '班主任' : '任课老师') },
+      board: {
+        leftTitle: '排座模式', leftLines: ['拖动学生换座', '拖到空位是移动', '点两下也能互换'],
+        screenTop: S.cls, screenBottom: '改完点右上角「看大屏」'
+      },
+      duty: null, seatNos: true, emptyCls: ''
+    };
+    data.extra = fitExtra(data.rows, data.pairs, data.per, data.side, stage.clientWidth, stage.clientHeight);
+    var res = ART.scene(data);
+    inner.innerHTML = res.svg;
+    var svg = inner.firstChild;
+    if (svg) svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    applyPick();
+  }
+
+  function postMove(src, dst) {
+    var f = document.createElement('form');
+    f.method = 'post'; f.action = '/seats/move';
+    f.innerHTML = '<input type="hidden" name="cid" value="{{ cid }}">' +
+                  '<input type="hidden" name="src" value="' + src + '">' +
+                  '<input type="hidden" name="dst" value="' + dst + '">';
+    document.body.appendChild(f); f.submit();
+  }
+  function postUnseat(sid) {
+    var f = document.createElement('form');
+    f.method = 'post'; f.action = '/seats/unseat';
+    f.innerHTML = '<input type="hidden" name="cid" value="{{ cid }}">' +
+                  '<input type="hidden" name="sid" value="' + sid + '">';
+    document.body.appendChild(f); f.submit();
+  }
+
+  // ---- 选中 ----
+  var picked = null;
+  function applyPick() {
+    var gs = inner.querySelectorAll('g.seat');
+    for (var i = 0; i < gs.length; i++) {
+      var on = picked && gs[i].getAttribute('data-seat') === picked;
+      gs[i].classList.toggle('pick', !!on);
+    }
+    var bar = document.getElementById('szSel');
+    if (!picked) { bar.classList.remove('on'); return; }
+    var sid = posOwner[picked], nm = sid && byId[sid] ? byId[sid].name : '空位';
+    document.getElementById('szSelTx').innerHTML = '已选 <b>' + nm + '</b>（' + picked + '）· 再点一个座位互换';
+    bar.classList.add('on');
+    document.getElementById('szUnseat').style.display = sid ? '' : 'none';
+  }
+  function setPick(p) { picked = p; applyPick(); }
+
+  // ---- 拖动 ----
+  var press = null, dragging = false, ghost = null;
+  function seatAt(x, y) {
+    var el = document.elementFromPoint(x, y);
+    var g = el && el.closest ? el.closest('g.seat') : null;
+    return g ? g.getAttribute('data-seat') : null;
+  }
+  function clearHl() {
+    var gs = inner.querySelectorAll('g.seat.hl');
+    for (var i = 0; i < gs.length; i++) gs[i].classList.remove('hl');
+  }
+  function srcAt(target) {
+    if (!target) return null;
+    var g = target.closest ? target.closest('g.seat') : null;
+    if (g && g.getAttribute('data-sid')) return { src: g.getAttribute('data-seat'), label: byId[g.getAttribute('data-sid')] ? byId[g.getAttribute('data-sid')].name : '' };
+    var chip = target.closest ? target.closest('.sz-chip') : null;
+    if (chip) return { src: chip.getAttribute('data-pos'), label: (chip.querySelector('b') || {}).textContent || '' };
+    return null;
+  }
+  function onDown(e) {
+    if (e.button !== 0) return;
+    var s = srcAt(e.target);
+    if (!s) { return; }
+    press = { x: e.clientX, y: e.clientY, src: s.src, label: s.label };
+    dragging = false;
+    e.preventDefault();
+  }
+  function onMove(e) {
+    if (!press) return;
+    if (!dragging && Math.abs(e.clientX - press.x) + Math.abs(e.clientY - press.y) > 6) {
+      dragging = true;
+      ghost = document.createElement('div');
+      ghost.className = 'sz-ghost';
+      ghost.textContent = press.label;
+      document.body.appendChild(ghost);
+    }
+    if (dragging) {
+      ghost.style.left = e.clientX + 'px';
+      ghost.style.top = e.clientY + 'px';
+      clearHl();
+      var t = seatAt(e.clientX, e.clientY);
+      if (t && t !== press.src) {
+        var g = inner.querySelector('g.seat[data-seat="' + t + '"]');
+        if (g) g.classList.add('hl');
+      }
+    }
+  }
+  function onUp(e) {
+    if (!press) return;
+    var p = press; press = null;
+    if (dragging) {
+      dragging = false; clearHl();
+      if (ghost) { ghost.remove(); ghost = null; }
+      var t2 = seatAt(e.clientX, e.clientY);
+      if (t2 && t2 !== p.src) postMove(p.src, t2);
+      return;
+    }
+    var t3 = seatAt(e.clientX, e.clientY);
+    if (!t3) { setPick(null); return; }
+    if (!picked) setPick(t3);
+    else if (picked === t3) setPick(null);
+    else postMove(picked, t3);
+  }
+  document.addEventListener('mousedown', onDown);
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', onUp);
+
+  document.getElementById('szCancel').addEventListener('click', function () { setPick(null); });
+  document.getElementById('szUnseat').addEventListener('click', function () {
+    var sid = picked && posOwner[picked];
+    if (sid) postUnseat(sid);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') setPick(null);
+  });
+
+  var rt = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(rt);
+    rt = setTimeout(render, 200);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ cw.title }} · 放映</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #e9e9e7; overflow: hidden; }
+  #cw { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<div id="cw"></div>
+<script src="/static/cw-core.js?v=4"></script>
+<script>
+  CW.data = {{ data|safe }};
+  CW.boot('cw');
+</script>
+</body>
+</html>

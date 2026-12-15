@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}资料库{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">资料库</h1>
+    <div class="page-desc">共 {{ total }} 个文件 · 占 {{ allsize }} · 课件、试卷、讲义都放这儿，随时下载</div>
+  </div>
+  <div class="grow"></div>
+  <a class="btn btn-light btn-sm" href="/import">{{ ICON.down|safe }} 从 Excel 导名单</a>
+</div>
+
+<div class="fl-up">
+  <div class="panel">
+    <div class="panel-title">{{ ICON.plus|safe }} 上传文件</div>
+    <div class="panel-sub">选一个文件（或直接拖进来），填个标题和分类就进库</div>
+    <form method="post" action="/files/upload" enctype="multipart/form-data">
+      <label class="fl-drop">
+        <input type="file" name="f" required>
+        <span class="fl-drop-i">{{ ICON.doc|safe }}</span>
+        <span class="fl-drop-t">点击选择文件</span>
+        <span class="muted fl-drop-n">PDF / Word / PPT / Excel / 图片 都行</span>
+      </label>
+      <div class="row3">
+        <div class="field"><label>标题</label>
+          <input class="inp" name="title" placeholder="留空就用文件名">
+        </div>
+        <div class="field"><label>分类</label>
+          <select class="sel" name="kind">
+            {% for k in kinds %}<option>{{ k }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field"><label>说明</label>
+          <input class="inp" name="note" placeholder="第 11 章 配套练习">
+        </div>
+      </div>
+      <button class="btn btn-dark" type="submit">上传到资料库</button>
+    </form>
+  </div>
+</div>
+
+<div class="panel fl-filters">
+  <div class="seg sm">
+    <a href="/files{{ '?q=' ~ q if q }}" class="{{ 'on' if not kind }}">全部<b>{{ total }}</b></a>
+    {% for k in kinds %}
+    <a href="/files?kind={{ k }}" class="{{ 'on' if kind == k }}">{{ k }}<b>{{ stat.get(k, 0) }}</b></a>
+    {% endfor %}
+  </div>
+  <div class="grow"></div>
+  <form class="search qb-search" action="/files" method="get">
+    {{ ICON.search|safe }}
+    <input name="q" value="{{ q }}" placeholder="搜标题 / 说明">
+  </form>
+</div>
+
+<div class="panel">
+  <table class="tbl fl-tbl">
+    <thead>
+      <tr><th style="width:56px"></th><th>标题</th><th style="width:76px">分类</th>
+        <th style="width:82px">大小</th><th style="width:130px">上传时间</th>
+        <th>说明</th><th style="width:132px"></th></tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td><span class="fl-ext">{{ r.ext or '?' }}</span></td>
+        <td><a class="fl-name" href="/files/{{ r.id }}/down">{{ r.title }}</a>
+          {% if r.gone %}<span class="tag red">文件丢了</span>{% endif %}</td>
+        <td><span class="tag gray">{{ r.kind }}</span></td>
+        <td class="muted">{{ r.sz }}</td>
+        <td class="muted">{{ r.created_at }}</td>
+        <td class="muted">{{ r.note }}</td>
+        <td class="fl-acts">
+          <a class="btn btn-light btn-sm" href="/files/{{ r.id }}/down">{{ ICON.down|safe }} 下载</a>
+          <form method="post" action="/files/{{ r.id }}/delete" onsubmit="return confirm('删掉「{{ r.title }}」？硬盘上的文件也一起删。')">
+            <button class="btn btn-ghost btn-sm" type="submit" style="color:var(--red)">{{ ICON.trash|safe }}</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      {% if not rows %}
+      <tr><td colspan="7" class="muted" style="padding:36px;text-align:center">资料库还是空的，上面选个文件上传试试。</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

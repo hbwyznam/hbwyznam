@@ -1,0 +1,457 @@
+<div class="sp-wrap">
+  <div class="sp-sheet">
+    <!-- 头部：人脸 + 基本信息 + 三个动作 -->
+    <div class="sp-top">
+      <div class="sp-ava {{ 'f' if s.gender == '女' }}">{{ s.name[:1] }}</div>
+      <div class="sp-id">
+        <div class="sp-name">{{ s.name }}</div>
+        <div class="sp-meta">
+          <span class="sp-chip">{{ cls.name or '未分班' }}</span>
+          {% if s.role %}<span class="sp-chip hr">{{ s.role }}</span>{% endif %}
+          <span>{{ s.no if s.no is not none else '—' }}</span><i class="dot"></i>
+          <span>{{ s.gender or '—' }}{% if age %} · {{ age }} 岁{% endif %}</span><i class="dot"></i>
+          <span>{{ seat_txt }}</span>
+          {% if s.phone %}<i class="dot"></i><span>{{ s.phone }}</span>{% endif %}
+        </div>
+        {% if tags %}
+        <div class="sp-tags">{% for t in tags %}<span class="sp-tag">{{ t }}</span>{% endfor %}</div>
+        {% endif %}
+      </div>
+      <div class="sp-acts">
+        {% if not embed %}<a class="sp-btn" href="/students?cid={{ cid }}">{{ ICON.back|safe }} 名单</a>{% endif %}
+        <button class="sp-btn ai" type="button" id="spAiC">{{ ICON.spark|safe }} AI 写评语</button>
+        <button class="sp-btn" type="button" id="spAiP">家长沟通</button>
+        <button class="sp-btn dark" type="button" id="spEdit" data-tab="arch">编辑档案</button>
+      </div>
+    </div>
+
+    <!-- 分栏 -->
+    <div class="sp-tabs" id="spTabs">
+      <button class="sp-tab on" data-tab="ov">概览</button>
+      <button class="sp-tab" data-tab="arch">档案</button>
+      <button class="sp-tab" data-tab="score">成绩</button>
+      <button class="sp-tab" data-tab="hw">作业</button>
+      <button class="sp-tab" data-tab="class">课堂表现</button>
+      <button class="sp-tab" data-tab="grow">成长记录</button>
+      <button class="sp-tab" data-tab="cmt">评语</button>
+    </div>
+
+    <!-- 概览 -->
+    <div class="sp-pane on" id="pane-ov">
+      <div class="sp-kpis">
+        <div class="sp-kpi">
+          <div class="k">最近一次</div>
+          <div class="v">{% if last_ex %}{{ last_ex.score|round(1) }}<small>/ {{ last_ex.full|int }}</small>{% else %}—{% endif %}</div>
+          <div class="s">{% if last_ex %}{{ last_ex.name }}{% if last_ex.rank %} · 班内第 <b>{{ last_ex.rank }}</b> 名{% endif %}{% else %}还没有成绩{% endif %}</div>
+        </div>
+        <div class="sp-kpi">
+          <div class="k">{{ (mid_ex or last_ex).subject if (mid_ex or last_ex) else '本科目' }}</div>
+          <div class="v">{% if mid_ex %}{{ mid_ex.score|round(1) }}<small>/ {{ mid_ex.full|int }}</small>{% elif last_ex %}{{ last_ex.score|round(1) }}<small>/ {{ last_ex.full|int }}</small>{% else %}—{% endif %}</div>
+          <div class="s">{% if mid_ex %}期中 · {% if mid_ex.rank %}班内第 {{ mid_ex.rank }} 名{% else %}未录入{% endif %}{% elif last_ex %}{{ last_ex.name }}{% else %}暂无{% endif %}</div>
+        </div>
+        <div class="sp-kpi">
+          <div class="k">本月考勤</div>
+          <div class="v">{{ att_word }}</div>
+          <div class="s">请假 {{ att_m.get('请假', 0) }} · 缺勤 {{ att_m.get('缺勤', 0) }} · 迟到 {{ late_m }}</div>
+        </div>
+        <div class="sp-kpi">
+          <div class="k">课堂积分</div>
+          <div class="v">{{ p.get('total', 0) }}{% if pr_rank %}<small> · 第 {{ pr_rank }} 名</small>{% endif %}</div>
+          <div class="s">作业上交 {% if hw_rate is not none %}{{ hw_rate }}%{% else %}暂无记录{% endif %}</div>
+        </div>
+        <div class="sp-kpi">
+          <div class="k">生日</div>
+          <div class="v" style="font-size:17px">{{ bday or '未填' }}</div>
+          <div class="s">{% if bdays is not none %}{{ bdays }} 天后{% else %}档案里可以补上{% endif %}</div>
+        </div>
+      </div>
+
+      <div class="sp-grid2">
+        <div class="sp-panel">
+          <div class="sp-panel-h"><b>得分率走势</b><span>每次考试的得分率，和本班平均比</span></div>
+          <div style="margin-top:6px">
+            {{ chart.lines([
+                {'name': '本人', 'color': '#2f7ff0', 'values': trend.mine, 'width': 2.4, 'dot': 4},
+                {'name': '班级平均', 'color': '#bfc3ca', 'values': trend.avg, 'width': 2, 'dot': 3}
+              ], trend.labels, 560, {'h': 232, 'ml': 42, 'mr': 26, 'mt': 24, 'mb': 32, 'ticks': 3, 'fmt': '%d%%'})|safe }}
+          </div>
+          <div class="sp-legend">
+            <span><i style="background:#2f7ff0"></i>本人</span>
+            <span><i style="background:#bfc3ca"></i>班级平均</span>
+          </div>
+        </div>
+        <div class="sp-panel">
+          <div class="sp-panel-h"><b>学科画像</b><span>各科作业完成率</span></div>
+          <div style="margin-top:2px">
+            {% if sub_list|length >= 3 %}
+            {{ chart.radar(sub_list|map(attribute='s')|list,
+                 [{'name': '完成率', 'color': '#2f7ff0', 'values': radar_vals}],
+                 380, {'h': 262})|safe }}
+            <div class="sp-legend">
+              <span><i style="background:#2f7ff0"></i>作业完成率（已交 / 应交）</span>
+            </div>
+            {% elif sub_list %}
+            <div class="sp-subj">
+              {% for x in sub_list %}
+              <div class="sp-subj-row">
+                <span class="n">{{ x.s }}</span>
+                <span class="bar"><i style="width: {{ x.rate }}%"></i></span>
+                <span class="p">{{ x.rate|int }}%</span>
+              </div>
+              {% endfor %}
+            </div>
+            <div class="sp-note" style="padding:4px 0 8px">现在只有 {{ sub_list|length }} 科有作业记录，等别的科目也布置、批改之后，这里会自动变成雷达图。</div>
+            {% else %}
+            <div class="empty" style="padding:46px 8px">还没有作业记录，布置并批改一次作业之后这里就有形状了</div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="sp-rows">
+        <div class="sp-row"><div class="lbl">学习情况</div>
+          <div class="txt">{{ s.study or s.note or '' }}{% if not (s.study or s.note) %}<i>还没填，点「编辑档案」补一句</i>{% endif %}</div></div>
+        <div class="sp-row"><div class="lbl">性格特长</div>
+          <div class="txt">{{ s.character or (tags|join('、')) or '' }}{% if not (s.character or tags) %}<i>还没填</i>{% endif %}</div></div>
+        <div class="sp-row"><div class="lbl">家庭情况</div>
+          <div class="txt">{{ s.family or '' }}{% if not s.family %}<i>还没填</i>{% endif %}</div></div>
+      </div>
+
+      <!-- 最近记录 -->
+      <div class="sp-panel sp-logbox">
+        <div class="sp-panel-h"><b>最近记录</b><span>谈话、家长沟通、家访都记在这</span></div>
+        <div class="sp-logs">
+          {% for g in logs %}
+          <div class="sp-log">
+            <span class="dot"></span>
+            <div class="b">
+              <div class="h"><b>{{ g.at }}</b><span>{{ g.kind or '谈话' }}</span></div>
+              <p>{{ g.text }}</p>
+            </div>
+            <form method="post" action="/students/{{ s.id }}/log/{{ g.id }}/del" class="sp-logdel">
+              {% if embed %}<input type="hidden" name="embed" value="1">{% endif %}
+              <button type="submit" title="删掉这条">删</button>
+            </form>
+          </div>
+          {% else %}
+          <div class="sp-note" style="padding:6px 0 2px">还没有记录。下面记一笔，或者点右上「家长沟通」让 AI 起草。</div>
+          {% endfor %}
+        </div>
+        <form class="sp-logform" method="post" action="/students/{{ s.id }}/log">
+          {% if embed %}<input type="hidden" name="embed" value="1">{% endif %}
+          <select class="sel" name="kind">
+            <option>谈话</option><option>家长沟通</option><option>家访</option><option>其他</option>
+          </select>
+          <input class="inp" name="text" placeholder="今天聊了什么、家长怎么回的" autocomplete="off">
+          <button class="sp-btn dark" type="submit">记一笔</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- 档案 -->
+    <div class="sp-pane" id="pane-arch">
+      <div class="sp-two">
+        <form class="sp-form" method="post" action="/students/{{ s.id }}/edit">
+          {% if embed %}<input type="hidden" name="embed" value="1">{% endif %}
+          <div class="sp-panel-h" style="margin-bottom:10px"><b>基本信息</b><span>改完点保存</span></div>
+          <div class="sp-two">
+            <div class="field"><label>学号</label><input class="inp" name="no" value="{{ s.no if s.no is not none else '' }}"></div>
+            <div class="field"><label>姓名</label><input class="inp" name="name" value="{{ s.name }}" required></div>
+          </div>
+          <div class="sp-two">
+            <div class="field"><label>性别</label>
+              <select class="sel" name="gender">
+                <option {{ 'selected' if s.gender == '男' }}>男</option>
+                <option {{ 'selected' if s.gender == '女' }}>女</option>
+              </select>
+            </div>
+            <div class="field"><label>职务</label><input class="inp" name="role" value="{{ s.role or '' }}" placeholder="班长 / 课代表 / 体育委员"></div>
+          </div>
+          <div class="sp-two">
+            <div class="field"><label>标签（逗号分隔）</label><input class="inp" name="tags" value="{{ s.tags or '' }}" placeholder="体育特长、计算粗心"></div>
+            <div class="field"><label>生日</label><input class="inp" type="date" name="birthday" value="{{ (s.birthday or '')[:10] }}"></div>
+          </div>
+          <div class="field"><label>家长电话</label><input class="inp" name="phone" value="{{ s.phone or '' }}"></div>
+          <div class="field"><label>备注</label><input class="inp" name="note" value="{{ s.note or '' }}"></div>
+          <div class="field"><label>家庭情况</label><input class="inp" name="family" value="{{ s.family or '' }}" placeholder="双亲家庭 · 二胎，有一个读幼儿园的弟弟"></div>
+          <button class="sp-btn dark" type="submit">保存基本信息</button>
+        </form>
+
+        <form class="sp-form" method="post" action="/students/{{ s.id }}/texts">
+          {% if embed %}<input type="hidden" name="embed" value="1">{% endif %}
+          <div class="sp-panel-h" style="margin-bottom:10px"><b>三段观察</b><span>会显示在概览底部</span></div>
+          <div class="field"><label>学习情况</label>
+            <textarea class="inp" name="study" placeholder="自主学习能力强，可以带动小组同学">{{ s.study or '' }}</textarea></div>
+          <div class="field"><label>性格特长</label>
+            <textarea class="inp" name="character" placeholder="幽默风趣，人缘好；短跑是强项">{{ s.character or '' }}</textarea></div>
+          <div class="field"><label>评语</label>
+            <textarea class="inp" name="comment" id="spComment" placeholder="写给学生/家长看的一段话">{{ s.comment or '' }}</textarea></div>
+          <button class="sp-btn dark" type="submit">保存</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- 成绩 -->
+    <div class="sp-pane" id="pane-score">
+      {% if ex_rows %}
+      <table class="sp-tbl">
+        <thead><tr><th>考试</th><th>日期</th><th>类型</th><th class="r">得分</th><th class="r">得分率</th><th class="r">班内</th><th class="r">班均</th></tr></thead>
+        <tbody>
+        {% for r in ex_rows %}
+          <tr>
+            <td>{{ r.name }}</td>
+            <td class="num" style="color:#8b919c">{{ r.date }}</td>
+            <td><span class="sp-pill">{{ r.kind or '考试' }}</span></td>
+            <td class="r num">{% if r.score is not none %}{{ r.score|round(1) }}<span style="color:#b0b6c0"> / {{ r.full|int }}</span>{% else %}—{% endif %}</td>
+            <td class="r num">{% if r.rate is not none %}{{ r.rate }}%{% else %}—{% endif %}</td>
+            <td class="r num">{% if r.rank %}第 {{ r.rank }}{% else %}—{% endif %}</td>
+            <td class="r num">{% if r.avg is not none %}{{ r.avg }}%{% else %}—{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <div class="sp-note" style="margin-top:10px">满分为本科目的卷面分；班均按本班参加这次考试的同学计算。</div>
+      {% else %}
+      <div class="empty">还没有成绩记录，去「成绩录入」加一次考试就有了</div>
+      {% endif %}
+    </div>
+
+    <!-- 作业 -->
+    <div class="sp-pane" id="pane-hw">
+      <div class="sp-kpis" style="grid-template-columns:repeat(3,1fr)">
+        <div class="sp-kpi"><div class="k">应交</div><div class="v">{{ hw_total }}</div><div class="s">本班布置过的作业</div></div>
+        <div class="sp-kpi"><div class="k">完成</div><div class="v">{{ hw_done }}</div><div class="s">已交 / 优秀 / 需订正都算交了</div></div>
+        <div class="sp-kpi"><div class="k">完成率</div><div class="v">{{ hw_rate if hw_rate is not none else '—' }}{% if hw_rate is not none %}<small>%</small>{% endif %}</div>
+          <div class="sp-bar"><i style="width: {{ hw_rate or 0 }}%"></i></div></div>
+      </div>
+      {% if hw_rows %}
+      <table class="sp-tbl" style="margin-top:12px">
+        <thead><tr><th>作业</th><th>科目</th><th>布置</th><th class="r">状态</th></tr></thead>
+        <tbody>
+        {% for r in hw_rows %}
+          <tr>
+            <td><a href="/homework?cid={{ cid }}&hid={{ r.id }}" target="_parent">{{ r.title or '（无标题）' }}</a></td>
+            <td style="color:#6b7280">{{ r.subject or '—' }}</td>
+            <td class="num" style="color:#8b919c">{{ r.date }}</td>
+            <td class="r">
+              {% set st = r.st or '未交' %}
+              <span class="sp-pill {{ 'ok' if st == '优秀' else ('good' if st == '已交' else ('warn' if st == '需订正' else 'bad')) }}">{{ st }}</span>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty" style="margin-top:12px">还没有这份作业记录</div>
+      {% endif %}
+    </div>
+
+    <!-- 课堂表现 -->
+    <div class="sp-pane" id="pane-class">
+      <div class="sp-kpis" style="grid-template-columns:repeat(4,1fr)">
+        <div class="sp-kpi"><div class="k">累计积分</div><div class="v">{{ p.get('total', 0) }}</div><div class="s">班内第 {{ pr_rank or '—' }} 名 / {{ n_all }} 人</div></div>
+        <div class="sp-kpi"><div class="k">本周</div><div class="v">{{ p.get('week', 0) }}</div><div class="s">今天 {{ p.get('today', 0) }}</div></div>
+        <div class="sp-kpi"><div class="k">本月</div><div class="v">{{ p.get('month', 0) }}</div><div class="s">按自然月算</div></div>
+        <div class="sp-kpi"><div class="k">累计表扬</div><div class="v">{{ praise_n }}</div><div class="s">大屏点名 / 悬停卡 +1</div></div>
+      </div>
+      <div class="sp-panel" style="margin-top:12px">
+        <div class="sp-panel-h"><b>积分流水</b><span>最近 20 条</span></div>
+        <div style="margin-top:4px">
+          {% for f in flows %}
+          <div class="sp-flow">
+            <div class="d {{ 'up' if f.d > 0 else 'dn' }}">{{ '%+d'|format(f.d) }}</div>
+            <div class="r">{{ f.r or '—' }}{% if f.tag %} <span class="sp-pill">{{ f.tag }}</span>{% endif %}</div>
+            <div class="t">{{ f.t }}</div>
+          </div>
+          {% else %}
+          <div class="empty" style="padding:18px 0">还没有积分记录</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- 成长记录 -->
+    <div class="sp-pane" id="pane-grow">
+      <div class="sp-grid2" style="margin-top:0">
+        <div class="sp-panel">
+          <div class="sp-panel-h"><b>出勤</b><span>全部记录累计</span></div>
+          <table class="sp-tbl" style="margin-top:6px">
+            <tbody>
+            {% for k in ['出勤', '迟到', '请假', '缺勤'] %}
+            <tr><td>{{ k }}</td><td class="r num">{{ att_all.get(k, 0) }} 次</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="sp-panel">
+          <div class="sp-panel-h"><b>表扬记录</b><span>按天累计</span></div>
+          <div style="margin-top:4px">
+            {% for r in praises %}
+            <div class="sp-flow"><div class="d up">+{{ r.n }}</div>
+              <div class="r">{{ r.note or '课堂回答 / 表现' }}</div><div class="t">{{ r.d }}</div></div>
+            {% else %}
+            <div class="empty" style="padding:18px 0">还没有表扬记录</div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      <div class="sp-rows">
+        <div class="sp-row"><div class="lbl">生日</div><div class="txt">{{ bday or '未填' }}{% if bdays is not none %} · 还有 {{ bdays }} 天{% endif %}</div></div>
+        <div class="sp-row"><div class="lbl">座位</div><div class="txt">{{ seat_txt }}</div></div>
+      </div>
+    </div>
+
+    <!-- 评语 -->
+    <div class="sp-pane" id="pane-cmt">
+      <form class="sp-form" method="post" action="/students/{{ s.id }}/texts">
+        {% if embed %}<input type="hidden" name="embed" value="1">{% endif %}
+        <input type="hidden" name="study" value="{{ s.study or '' }}">
+        <input type="hidden" name="character" value="{{ s.character or '' }}">
+        <div class="sp-panel-h" style="margin-bottom:8px"><b>给 {{ s.name }} 的评语</b>
+          <span>不会写就点右上「AI 写评语」，它按成绩、考勤、作业、积分来写</span></div>
+        <div class="field">
+          <textarea class="inp" name="comment" id="spCmtArea" style="min-height:170px"
+                    placeholder="这一段的进步、还要注意的地方、下阶段的建议">{{ s.comment or '' }}</textarea></div>
+        <button class="sp-btn dark" type="submit">保存评语</button>
+        <span class="sp-note" style="margin-left:10px">保存后到「概览 → 编辑档案」也能改</span>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- AI 草稿弹层 -->
+<div class="sp-aibox" id="spAi">
+  <div class="sp-aimask" data-close></div>
+  <div class="sp-aicard">
+    <div class="sp-aicard-h"><b id="spAiT">AI 写评语</b>
+      <button class="sp-aix" type="button" data-close aria-label="收起">✕</button></div>
+    <div class="sp-aibody"><div class="sp-aitext" id="spAiTx"></div></div>
+    <div class="sp-aicard-f">
+      <span class="sp-ainote" id="spAiMsg"></span>
+      <div class="sp-aifb">
+        <button class="sp-btn" type="button" id="spAiCopy">复制</button>
+        <button class="sp-btn" type="button" id="spAiAgain">重写</button>
+        <button class="sp-btn dark" type="button" id="spAiUse">用这段</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var sid = {{ s.id }};
+  var embed = {{ 'true' if embed else 'false' }};
+  var tabs = document.getElementById('spTabs');
+
+  function go(k) {
+    [].forEach.call(tabs.querySelectorAll('.sp-tab'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-tab') === k);
+    });
+    [].forEach.call(document.querySelectorAll('.sp-pane'), function (p) {
+      p.classList.toggle('on', p.id === 'pane-' + k);
+    });
+    try { history.replaceState(null, '', '#' + k); } catch (e) {}
+  }
+  tabs.addEventListener('click', function (e) {
+    var b = e.target.closest('.sp-tab');
+    if (b) go(b.getAttribute('data-tab'));
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-tab]');
+    if (b && !b.classList.contains('sp-tab')) go(b.getAttribute('data-tab'));
+  });
+  var h = (location.hash || '').replace('#', '');
+  if (h) go(h);
+
+  /* ---------- AI 草稿 ---------- */
+  var box = document.getElementById('spAi'), tx = document.getElementById('spAiTx');
+  var msg = document.getElementById('spAiMsg'), ttl = document.getElementById('spAiT');
+  var useBtn = document.getElementById('spAiUse');
+  var kind = 'comment', last = '';
+  var copyBtn = document.getElementById('spAiCopy'), againBtn = document.getElementById('spAiAgain');
+
+  function say(t, tone) {
+    msg.textContent = t || '';
+    msg.className = 'sp-ainote' + (tone ? ' ' + tone : '');
+  }
+  function busy(on) {
+    copyBtn.disabled = on; againBtn.disabled = on; useBtn.disabled = on;
+  }
+
+  function closeAi() { box.classList.remove('on'); }
+  [].forEach.call(box.querySelectorAll('[data-close]'), function (b) {
+    b.addEventListener('click', closeAi);
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAi(); });
+
+  function ask(k) {
+    kind = k; last = '';
+    ttl.textContent = k === 'comment' ? 'AI 写评语' : '家长沟通 · 发给家长';
+    useBtn.textContent = k === 'comment' ? '用这段' : '存为沟通记录';
+    tx.textContent = ''; tx.className = 'sp-aitext wait';
+    say('正在按这个学生的成绩、考勤、作业和观察写，稍等十来秒…', 'wait');
+    busy(true);
+    box.classList.add('on');
+    fetch('/students/' + sid + '/ai/' + k, { method: 'POST' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        tx.className = 'sp-aitext';
+        if (!j || !j.ok) {
+          tx.textContent = '';
+          say((j && j.msg) || '写不出来，再点一次', 'warn');
+          busy(false);
+          return;
+        }
+        last = j.text;
+        tx.textContent = j.text;
+        say('AI 草稿 · 不满意点「重写」，觉得可以就点右边', 'ok');
+        busy(false);
+      })
+      .catch(function () {
+        tx.className = 'sp-aitext';
+        say('网络没通，再点一次', 'warn');
+        busy(false);
+      });
+  }
+  document.getElementById('spAiC').addEventListener('click', function () { ask('comment'); });
+  document.getElementById('spAiP').addEventListener('click', function () { ask('parent'); });
+  document.getElementById('spAiAgain').addEventListener('click', function () { ask(kind); });
+
+  document.getElementById('spAiCopy').addEventListener('click', function () {
+    if (!last) return;
+    if (navigator.clipboard) navigator.clipboard.writeText(last);
+    say('已复制，粘到评语框或者微信里都行', 'ok');
+  });
+
+  useBtn.addEventListener('click', function () {
+    if (!last) return;
+    if (kind === 'comment') {
+      var ta = document.getElementById('spCmtArea');
+      if (ta) { ta.value = last; go('cmt'); ta.focus(); }
+      closeAi();
+      say('');
+      return;
+    }
+    var fd = new FormData();
+    fd.append('kind', '家长沟通');
+    fd.append('text', last);
+    if (embed) fd.append('embed', '1');
+    useBtn.disabled = true;
+    say('正在存进「最近记录」…', 'wait');
+    fetch('/students/' + sid + '/log', { method: 'POST', body: fd })
+      .then(function () {
+        if (window.__stuSheetReload) { closeAi(); window.__stuSheetReload(); }
+        else location.reload();
+      })
+      .catch(function () { useBtn.disabled = false; say('没存上，再点一次', 'warn'); });
+  });
+
+  /* 编辑档案：切到档案栏并把第一个输入框聚焦 */
+  document.getElementById('spEdit').addEventListener('click', function () {
+    setTimeout(function () {
+      var inp = document.querySelector('#pane-arch .inp');
+      if (inp) { try { inp.focus(); } catch (e) {} }
+    }, 30);
+  });
+})();
+</script>

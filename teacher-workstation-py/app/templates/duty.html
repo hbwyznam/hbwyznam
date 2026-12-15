@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}值日{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">值日</h1>
+    <div class="page-desc">{{ cur_class.name if cur_class }} · 按天分工，写名字就行，多个用、隔开</div>
+  </div>
+  <div class="grow"></div>
+  <div class="chips">
+    {% for c in classes %}
+    <a href="/duty?cid={{ c.id }}"><button class="{{ 'on' if c.id == cid }}">{{ c.name }}</button></a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="cards">
+  {% for d, nm in days %}
+  <div class="panel">
+    <div class="hstack">
+      <div class="panel-title" style="margin:0">{{ nm }}</div>
+      {% if d == weekday %}<span class="tag blue">今天</span>{% endif %}
+      <div class="grow"></div>
+      <span class="muted" style="font-size:12px">{{ by_day.get(d, [])|length }} 项</span>
+    </div>
+    <div class="list" style="margin-top:10px">
+      {% for r in by_day.get(d, []) %}
+      <div>
+        <b>{{ r.task }}</b>
+        <span class="k">{{ r.people or '未安排' }}</span>
+        <form method="post" action="/duty/{{ r.id }}/delete" style="margin-left:auto">
+          <button class="btn btn-ghost btn-xs" type="submit" style="color:var(--red)">删</button>
+        </form>
+      </div>
+      {% else %}
+      <div class="muted" style="font-size:12.5px;border:0">还没排</div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="panel sec-gap">
+  <div class="panel-title">{{ ICON.plus|safe }} 加一项值日</div>
+  <form method="post" action="/duty/new">
+    <input type="hidden" name="cid" value="{{ cid }}">
+    <div class="row3">
+      <div class="field"><label>星期</label>
+        <select class="sel" name="day">
+          {% for d, nm in days %}<option value="{{ d }}">{{ nm }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field"><label>任务<span class="req">*</span></label><input class="inp" name="task" required placeholder="扫地拖地"></div>
+      <div class="field"><label>值日生</label><input class="inp" name="people" placeholder="王浩然、李思远"></div>
+    </div>
+    <button class="btn btn-dark" type="submit">添加</button>
+  </form>
+</div>
+{% endblock %}

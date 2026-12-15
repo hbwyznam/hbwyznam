@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}{{ p.title }}{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <a class="btn btn-ghost btn-sm" href="/prep">{{ ICON.back|safe }} 返回教案</a>
+  <div>
+    <h1 class="page-title">{{ p.title }}</h1>
+    <div class="page-desc">{{ p.cname or '未指定班级' }} · {{ p.subject or '' }} · {{ p.date }} · {{ p.kind or '' }}</div>
+  </div>
+  <div class="grow"></div>
+  <div class="hstack">
+    <span class="tag blue">{{ total }} 分钟</span>
+    <a class="btn btn-light btn-sm" href="javascript:window.print()">{{ ICON.print|safe }} 打印</a>
+  </div>
+</div>
+
+<form method="post" action="/prep/{{ p.id }}/save">
+  <div class="panel">
+    <div class="panel-title">基本信息</div>
+    <div class="panel-sub">保存后环节与基本信息一起更新</div>
+    <div class="row3">
+      <div class="field"><label>课题</label><input class="inp" name="title" value="{{ p.title }}"></div>
+      <div class="field"><label>学科</label><input class="inp" name="subject" value="{{ p.subject or '' }}"></div>
+      <div class="field"><label>课型</label><input class="inp" name="kind" value="{{ p.kind or '' }}"></div>
+    </div>
+    <div class="field"><label>教学目标</label><input class="inp" name="goal" value="{{ p.goal or '' }}"></div>
+
+    <div class="hr"></div>
+    <div class="panel-title" style="font-size:14px">{{ ICON.timer|safe }} 课堂时间安排</div>
+    <div class="panel-sub">每个环节写清做什么，时长加起来就是这节课的总时长</div>
+
+    <div class="step-row" style="font-size:12px;color:var(--ink3);margin-bottom:6px">
+      <span>环节</span><span>时长(分钟)</span><span>做什么</span><span></span>
+    </div>
+    {% for s in steps %}
+    <div class="step-row">
+      <input class="inp" name="n{{ s.id }}" value="{{ s.name or '' }}">
+      <input class="inp" name="m{{ s.id }}" value="{{ s.minutes or 0 }}" inputmode="numeric">
+      <input class="inp" name="c{{ s.id }}" value="{{ s.content or '' }}">
+      <span></span>
+    </div>
+    {% endfor %}
+
+    <div class="hstack sec-gap">
+      <button class="btn btn-dark" type="submit">{{ ICON.check|safe }} 保存教案</button>
+      <span class="muted" style="font-size:12.5px">共 {{ steps|length }} 个环节 · {{ total }} 分钟</span>
+    </div>
+  </div>
+</form>
+
+<div class="cards two sec-gap">
+  <div class="panel">
+    <div class="panel-title">时间占比</div>
+    <div class="panel-sub">一眼看出哪块占得多</div>
+    {% for s in steps %}
+    <div style="margin-bottom:10px">
+      <div class="hstack" style="justify-content:space-between;font-size:12.5px;margin-bottom:4px">
+        <span>{{ s.name or '环节' }}</span><span class="num muted">{{ s.minutes }} 分钟</span>
+      </div>
+      <div class="bar"><i style="width:{{ ((s.minutes or 0) / total * 100)|round if total else 0 }}%"></i></div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">增删环节</div>
+    <div class="panel-sub">下课要补个小测、临时删掉一个环节，都在这里</div>
+    <form method="post" action="/prep/{{ p.id }}/step/new">
+      <div class="row3">
+        <div class="field"><label>环节名</label><input class="inp" name="name" placeholder="课堂小测"></div>
+        <div class="field"><label>时长</label><input class="inp" name="minutes" value="5" inputmode="numeric"></div>
+        <div class="field"><label>&nbsp;</label><button class="btn btn-light" type="submit" style="width:100%">{{ ICON.plus|safe }} 添加</button></div>
+      </div>
+      <div class="field"><label>内容</label><input class="inp" name="content" placeholder="可选"></div>
+    </form>
+    <div class="hr"></div>
+    <div class="list">
+      {% for s in steps %}
+      <div>
+        <span>{{ s.name or '环节' }}</span><span class="k">{{ s.minutes }} 分钟</span>
+        <form method="post" action="/prep/{{ p.id }}/step/{{ s.id }}/delete" style="margin-left:auto">
+          <button class="btn btn-ghost btn-xs" type="submit" style="color:var(--red)">删除</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}{{ '批改' if view == 'grade' else '组题' }}{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">{{ '批改' if view == 'grade' else '组题' }}</h1>
+    <div class="page-desc">
+      {% if view == 'grade' %}点「去批改」按卷子逐题打勾，自动算分并进错题集
+      {% else %}一份卷子 = 题库挑题 + 每题定分值；组好直接进批改{% endif %}
+    </div>
+  </div>
+  <div class="grow"></div>
+  {% if view == 'grade' %}
+  <a class="btn btn-light btn-sm" href="/papers">去组题</a>
+  {% else %}
+  <a class="btn btn-light btn-sm" href="/papers?view=grade">去批改</a>
+  {% endif %}
+  <a class="btn btn-light btn-sm" href="/wbank">错题集</a>
+</div>
+
+<div class="pz-grid">
+  {% for p in rows %}
+  <div class="panel ppr-card">
+    <div class="ppr-h">
+      <div class="ppr-title">{{ p.title }}</div>
+      <div class="grow"></div>
+      <form method="post" action="/papers/{{ p.id }}/delete" onsubmit="return confirm('删掉这份卷子？已批的记录也会没。')">
+        <button class="btn btn-ghost btn-sm" type="submit" style="color:var(--red)">{{ ICON.trash|safe }}</button>
+      </form>
+    </div>
+    <div class="ppr-meta">
+      <span class="tag gray">{{ p.subject or '未标学科' }}</span>
+      <span class="tag gray">{{ p.cname or '未选班级' }}</span>
+      <span class="muted">{{ p.nq }} 题 · 共 {{ p.sumsc|int }} 分</span>
+    </div>
+    <div class="ppr-note muted">{{ p.note or '没有说明' }}</div>
+    <div class="ppr-foot">
+      <span class="muted" style="font-size:12px">
+        {% if p.ngraded %}已批 {{ p.ngraded }} 人 · 均分 {{ p.avgsc|round(1) }}{% else %}还没批{% endif %}
+      </span>
+      <div class="grow"></div>
+      {% if view == 'grade' %}
+      <a class="btn btn-light btn-sm" href="/papers/{{ p.id }}">卷面</a>
+      <a class="btn btn-dark btn-sm" href="/papers/{{ p.id }}/grade">去批改</a>
+      {% else %}
+      <a class="btn btn-light btn-sm" href="/papers/{{ p.id }}/grade">批改</a>
+      <a class="btn btn-dark btn-sm" href="/papers/{{ p.id }}">组题</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  {% if not rows %}
+  <div class="panel muted" style="padding:36px;text-align:center">还没有卷子，用下面「新建卷子」起一份。</div>
+  {% endif %}
+</div>
+
+<div class="panel sec-gap">
+  <div class="panel-title">{{ ICON.plus|safe }} 新建卷子</div>
+  <div class="panel-sub">建好会跳到组题页，左边题库勾题、右边定分值</div>
+  <form method="post" action="/papers/new">
+    <div class="row3">
+      <div class="field"><label>卷子标题<span class="req">*</span></label>
+        <input class="inp" name="title" required placeholder="第十一章 三角形 · 单元小测">
+      </div>
+      <div class="field"><label>班级</label>
+        <select class="sel" name="cid">
+          {% for c in classes %}<option value="{{ c.id }}" {{ 'selected' if c.id == cid }}>{{ c.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field"><label>学科</label><input class="inp" name="subject" value="{{ cfg.subject }}"></div>
+    </div>
+    <div class="row3">
+      <div class="field"><label>满分</label><input class="inp" name="full" value="100"></div>
+      <div class="field"><label>说明</label><input class="inp" name="note" placeholder="10 题，每题 10 分，45 分钟"></div>
+      <div class="field"><label>&nbsp;</label><button class="btn btn-dark" type="submit" style="width:170px">建卷子</button></div>
+    </div>
+  </form>
+</div>
+{% endblock %}

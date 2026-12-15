@@ -1,0 +1,101 @@
+/* 随机点名：滚动定位 + 其余同学虚化 + 被点中举手 + 老师对话框卡片 */
+
+/* 扫动的蓝色圆框 */
+#rkRing { pointer-events: none; animation: rkBreath 1.5s ease-in-out infinite; }
+@keyframes rkBreath { 0%, 100% { opacity: 1; stroke-width: 4.6 } 50% { opacity: .8; stroke-width: 6.2 } }
+
+/* 当前扫到的座位：亮起来 */
+.rk-host .seat .stu-in { transition: opacity .34s, filter .34s; }
+.rk-host .seat .lbl { transition: opacity .3s, fill .2s; }
+.rk-host .seat.rk-hot .hit { fill: rgba(47, 127, 240, .17); }
+.rk-host .seat.rk-hot .stu-in {
+  opacity: 1;
+  filter: drop-shadow(0 4px 10px rgba(47, 127, 240, .45));
+  transition: opacity .06s, filter .06s;
+}
+.rk-host .seat.rk-hot .lbl { fill: #2f7ff0; }
+
+/* 其余同学：背影虚化（糊掉 + 去色 + 压暗），被点中的保持实体 */
+.rk-host.rk-mode .seat:not(.rk-win):not(.rk-hot) .stu-in {
+  opacity: .9;
+  filter: blur(1.5px) grayscale(.95) saturate(.1) brightness(.92);
+}
+.rk-host.rk-mode .seat:not(.rk-win):not(.rk-hot) .lbl { fill: #a9a8a3; }
+.rk-host.rk-mode .seat:not(.rk-win):not(.rk-hot) .seatno { opacity: .35; }
+
+/* 被点中：实体化 + 白边光晕 + 弹出 */
+.rk-host .seat.rk-win .stu-in {
+  opacity: 1;
+  filter: drop-shadow(0 0 15px rgba(255, 255, 255, .95));
+  transform-box: fill-box;
+  transform-origin: 50% 62%;
+  animation: rkPop .62s cubic-bezier(.22, 1.35, .45, 1) forwards;
+}
+.rk-host .seat.rk-win .hit { fill: rgba(47, 127, 240, .1); }
+/* 被点中的同学回一下头，露出卡通正脸 */
+.rk-host .seat.rk-win .face { opacity: 1; transition: opacity .22s ease .08s; }
+.rk-host .seat.rk-win .lbl { fill: #2f7ff0; font-weight: 700; }
+@keyframes rkPop { 0% { transform: scale(1) } 48% { transform: scale(1.18) } 100% { transform: scale(1.06) } }
+
+/* 举手：手臂预置在座位图形里，默认透明，选中后由下往上画出来 */
+.seat .arm-up { opacity: 0; }
+.seat .arm-up .sleeve { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.seat.rk-hand .arm-up { opacity: 1; }
+.seat.rk-hand .arm-up .sleeve { animation: rkDraw .34s ease-out forwards; }
+.seat.rk-hand .arm-up .palm,
+.seat.rk-hand .arm-up .palm2 { animation: rkHandIn .18s .24s both; }
+@keyframes rkDraw { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+@keyframes rkHandIn { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: none } }
+
+/* 老师对话框卡片 */
+.rk-card {
+  position: fixed; left: 50%; top: 26px; z-index: 60;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 10px 20px 14px; border-radius: 22px; background: #fff;
+  box-shadow: 0 20px 60px rgba(16, 24, 40, .2), 0 0 0 1px rgba(16, 24, 40, .03);
+  opacity: 0; transform: translateX(-50%); pointer-events: none;
+}
+.rk-card.on { opacity: 1; pointer-events: auto; animation: rkIn .24s cubic-bezier(.2, 1.3, .4, 1); }
+@keyframes rkIn {
+  from { transform: translate(-50%, -10px) scale(.96) }
+  to { transform: translate(-50%, 0) scale(1) }
+}
+.rk-tag { font-size: 12px; color: #a9a8a3; letter-spacing: .4px; }
+.rk-row { display: flex; align-items: center; gap: 14px; padding-right: 26px; }
+.rk-face {
+  width: 62px; height: 62px; flex: none; border-radius: 50%; background: #f1efe9;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.rk-face svg { width: 48px; height: 48px; display: block; }
+.rk-main { min-width: 86px; }
+.rk-main b {
+  display: block; font-size: 20px; color: #141413; line-height: 1.2;
+  letter-spacing: -.3px; transition: color .18s;
+}
+.rk-main i { display: block; margin-top: 5px; font-style: normal; font-size: 12.5px; color: #9a9a96; }
+.rk-main b.tick { animation: rkTick .12s ease-out; }
+@keyframes rkTick {
+  from { transform: translateY(-38%); opacity: .35; filter: blur(.4px) }
+  to { transform: translateY(0); opacity: 1; filter: none }
+}
+.rk-btns { display: flex; align-items: center; gap: 8px; margin-left: 10px; }
+.rk-btns button {
+  height: 36px; padding: 0 17px; border-radius: 999px; border: 1px solid #e6e4df; background: #fff;
+  font: inherit; font-size: 13.5px; color: #2f2f2d; cursor: pointer; white-space: nowrap;
+  transition: background .14s, transform .1s;
+}
+.rk-btns button:active { transform: scale(.96) }
+.rk-btns .good { background: #171717; border-color: #171717; color: #fff }
+.rk-btns .good:hover { background: #333 }
+.rk-btns .good.done { background: #167a45; border-color: #167a45 }
+.rk-btns .again:hover { background: #f4f3f0 }
+.rk-card .rk-x {
+  position: absolute; right: 10px; top: 7px; width: 24px; height: 24px; border: 0; border-radius: 50%;
+  background: transparent; color: #b6b5b0; font-size: 18px; line-height: 1; cursor: pointer; padding: 0;
+}
+.rk-card .rk-x:hover { background: #f2f1ee; color: #171716 }
+
+.rk-card.busy .rk-tag { color: #2f7ff0 }
+.rk-card.busy .rk-main b { color: #2f7ff0 }
+.rk-card.busy .rk-main i { visibility: hidden }
+.rk-card.busy .rk-btns { opacity: .4; pointer-events: none }

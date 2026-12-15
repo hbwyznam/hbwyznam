@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}{{ cw.title }} · 互动课件{% endblock %}
+
+{% block page %}
+<link rel="stylesheet" href="/static/cw-edit.css?v=2">
+
+<form id="cwForm" method="post" action="/cw/{{ cw.id }}/save">
+  <input type="hidden" name="scenes" id="scenesInput">
+
+  <div class="page-head">
+    <div>
+      <h1>编辑课件</h1>
+      <p class="sub">左边挑一页，中间照着中文提示填，右边马上能看到放映时的效果。填完点「保存」。</p>
+    </div>
+    <div class="acts">
+      <span class="cwe3-dirty" id="dirtyTag">● 有改动还没保存</span>
+      <a class="btn btn-light" href="/cw">返回课件库</a>
+      <a class="btn btn-light" href="/cw/{{ cw.id }}/play" target="_blank">放映</a>
+      <button class="btn btn-dark" type="submit">保存</button>
+    </div>
+  </div>
+
+  <div class="card" style="padding:14px">
+    <div class="cwe-form">
+      <div>
+        <label>课件标题</label>
+        <input name="title" value="{{ cw.title }}" style="width:100%">
+      </div>
+      <div>
+        <label>学科</label>
+        <input name="sub" value="{{ cw.sub or '' }}" style="width:100%">
+      </div>
+    </div>
+  </div>
+
+  <div class="cwe3" style="margin-top:16px">
+    <div class="cwe3-side cwe3-col">
+      <div class="card" style="padding:14px">
+        <div class="cwe3-pghead">页面 <span class="muted" id="pgN"></span></div>
+        <ul class="cwe3-list" id="pgList"></ul>
+        <div class="cwe3-add">
+          <select id="addSel"></select>
+          <button class="btn btn-light btn-sm" type="button" id="addBtn">在后面加一页</button>
+        </div>
+        <div class="cwe3-hintline">下拉框里是按学科分好的模板，挑一个最像的，再在中间改成自己的内容。悬停某一页可以上移、下移、删除。</div>
+      </div>
+    </div>
+
+    <div class="card cwe3-col" style="padding:18px">
+      <div id="editor"></div>
+    </div>
+
+    <div class="cwe3-prevwrap cwe3-col">
+      <div class="cwe3-prevbar">
+        <span>放映效果</span>
+        <span class="grow"></span>
+        <label><input type="checkbox" id="autoPrev" checked> 边改边更新</label>
+      </div>
+      <div class="cwe3-prev" id="prevBox">
+        <div class="cwe3-busy">正在更新预览…</div>
+        <iframe id="prev" tabindex="-1"></iframe>
+      </div>
+      <div class="cwe3-prevnote">右边就是学生看到的样子（去掉了计分板和计时，只留页面本身）。改完字停一下，它会自己刷新。</div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra %}
+<script src="/static/cw-core.js?v=4"></script>
+<script>
+  window.CWE_DATA = {
+    wid: {{ cw.id }},
+    idx: {{ idx }},
+    scenes: {{ cw.scenes|tojson }}
+  };
+</script>
+<script src="/static/cw-edit.js?v=2"></script>
+{% endblock %}

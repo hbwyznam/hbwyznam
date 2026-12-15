@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}班级管理{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">班级管理</h1>
+    <div class="page-desc">带班和任课的班级都在这里；标了「班主任班」的班级会作为默认入口</div>
+  </div>
+</div>
+
+<div class="cards">
+  {% for c in rows %}
+  <div class="panel">
+    <div class="hstack">
+      <div class="panel-title" style="margin:0">{{ c.name }}</div>
+      {% if c.is_hr %}<span class="tag blue">班主任班</span>{% endif %}
+      <div class="grow"></div>
+      <span class="muted" style="font-size:12px">{{ c.n }} 人 · {{ c.hours }} 节课</span>
+    </div>
+    <div class="panel-sub" style="margin:8px 0 14px">{{ c.grade or cfg.grade }} · {{ c.term or cfg.term }}</div>
+    <div class="hstack">
+      <a class="btn btn-light btn-sm" href="/students?cid={{ c.id }}">学生名单</a>
+      <a class="btn btn-light btn-sm" href="/timetable?cid={{ c.id }}">课表</a>
+      <a class="btn btn-light btn-sm" href="/?cid={{ c.id }}">进入课堂</a>
+    </div>
+    <details style="margin-top:12px">
+      <summary style="cursor:pointer;font-size:12.5px;color:var(--ink3)">编辑 / 删除</summary>
+      <form method="post" action="/classes/{{ c.id }}/edit" style="margin-top:12px">
+        <div class="row2">
+          <div class="field"><label>班级名称</label><input class="inp" name="name" value="{{ c.name }}"></div>
+          <div class="field"><label>年级</label><input class="inp" name="grade" value="{{ c.grade or '' }}"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>学期</label><input class="inp" name="term" value="{{ c.term or '' }}"></div>
+          <div class="field"><label>是班主任班？</label>
+            <label class="hstack" style="height:38px;font-size:13px;color:var(--ink2)">
+              <input type="checkbox" name="is_hr" value="1" {{ 'checked' if c.is_hr }}> 设为班主任班
+            </label>
+          </div>
+        </div>
+        <input type="hidden" name="note" value="{{ c.note or '' }}">
+        <div class="hstack" style="margin-top:6px">
+          <button class="btn btn-dark btn-sm" type="submit">保存</button>
+        </div>
+      </form>
+      <form method="post" action="/classes/{{ c.id }}/delete" onsubmit="return confirm('删除班级会一并删掉它的学生、课表、成绩，确定吗？')" style="margin-top:8px">
+        <button class="btn btn-ghost btn-sm" type="submit" style="color:var(--red)">{{ ICON.trash|safe }} 删除这个班</button>
+      </form>
+    </details>
+  </div>
+  {% else %}
+  <div class="panel"><div class="empty">还没有班级，先建一个</div></div>
+  {% endfor %}
+</div>
+
+<div class="panel sec-gap">
+  <div class="panel-title">{{ ICON.plus|safe }} 新建班级</div>
+  <div class="panel-sub">建好后可以直接去录入学生名单</div>
+  <form method="post" action="/classes/new">
+    <div class="row3">
+      <div class="field"><label>班级名称<span class="req">*</span></label><input class="inp" name="name" placeholder="如：高一(3)班" required></div>
+      <div class="field"><label>年级</label><input class="inp" name="grade" value="{{ cfg.grade }}" placeholder="高一"></div>
+      <div class="field"><label>学期</label><input class="inp" name="term" value="{{ cfg.term }}"></div>
+    </div>
+    <div class="field"><label>备注</label><input class="inp" name="note" placeholder="可选"></div>
+    <label class="hstack" style="font-size:13px;color:var(--ink2);margin-bottom:12px">
+      <input type="checkbox" name="is_hr" value="1"> 这是我的班主任班
+    </label>
+    <button class="btn btn-dark" type="submit">创建班级</button>
+  </form>
+</div>
+{% endblock %}

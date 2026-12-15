@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}{{ '编辑题目' if item else '新建题目' }}{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">{{ '编辑题目' if item else '新建题目' }}</h1>
+    <div class="page-desc">题干里的（　　）就是选项位置；判断题的答案写「对」或「错」；填空题答案写要填的内容</div>
+  </div>
+  <div class="grow"></div>
+  <a class="btn btn-light btn-sm" href="/qbank">返回题库</a>
+  {% if item %}
+  <form method="post" action="/qbank/{{ item.id }}/delete" onsubmit="return confirm('删掉这道题？')">
+    <button class="btn btn-ghost btn-sm" type="submit" style="color:var(--red)">{{ ICON.trash|safe }} 删除</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="panel">
+  <form method="post" action="/qbank/save">
+    {% if item %}<input type="hidden" name="id" value="{{ item.id }}">{% endif %}
+    <div class="row3">
+      <div class="field"><label>题型</label>
+        <select class="sel" name="kind">
+          {% for k in kinds %}<option {{ 'selected' if item and item.kind == k }}>{{ k }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field"><label>学科</label>
+        <input class="inp" name="subject" value="{{ item.subject if item else cfg.subject }}">
+      </div>
+      <div class="field"><label>难度</label>
+        <select class="sel" name="difficulty">
+          {% for d in [1,2,3,4,5] %}
+          <option value="{{ d }}" {{ 'selected' if item and item.difficulty == d }}>{{ '★' * d }}（{{ d }}）</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="field"><label>题干<span class="req">*</span></label>
+      <textarea class="inp" name="stem" rows="3" required placeholder="下列长度的三条线段能组成三角形的是（　　）">{{ item.stem if item else '' }}</textarea>
+    </div>
+    <div class="row2">
+      {% for i in [1,2,3,4] %}
+      <div class="field"><label>选项 {{ 'ABCD'[i-1] }}</label>
+        <input class="inp" name="o{{ i }}" value="{{ item.opts[i-1] if item and item.opts|length >= i else '' }}" placeholder="选择项内容">
+      </div>
+      {% endfor %}
+    </div>
+    <div class="row2">
+      <div class="field"><label>答案<span class="req">*</span></label>
+        <input class="inp" name="answer" value="{{ item.answer if item else '' }}" placeholder="C / AB / 对 / 70°">
+      </div>
+      <div class="field"><label>知识点</label>
+        <input class="inp" name="kps" value="{{ item.kps if item else '' }}" placeholder="三角形的边">
+      </div>
+    </div>
+    <div class="field"><label>解析</label>
+      <textarea class="inp" name="analysis" rows="3" placeholder="讲清楚为什么是这个答案">{{ item.analysis if item else '' }}</textarea>
+    </div>
+    <div class="row2">
+      <div class="field"><label>标签</label>
+        <input class="inp" name="tags" value="{{ item.tags if item else '' }}" placeholder="重点 / 难点 / 考点">
+      </div>
+      <div class="field"><label>来源</label>
+        <input class="inp" name="source" value="{{ item.source if item else '' }}" placeholder="教材例题改编 / 2026 期中">
+      </div>
+    </div>
+    <button class="btn btn-dark" type="submit">保存</button>
+  </form>
+</div>
+{% endblock %}

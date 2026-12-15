@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}成绩分析{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">成绩分析</h1>
+    <div class="page-desc">{{ cur_class.name if cur_class }}{% if exam %} · {{ exam.name }}（{{ exam.date }}）{% endif %}</div>
+  </div>
+  <div class="grow"></div>
+  <div class="chips">
+    {% for c in classes %}
+    <a href="/analysis?cid={{ c.id }}"><button class="{{ 'on' if c.id == cid }}">{{ c.name }}</button></a>
+    {% endfor %}
+  </div>
+</div>
+
+{% if exams %}
+<div class="panel" style="margin-bottom:14px">
+  <div class="hstack">
+    <span class="muted" style="font-size:12.5px">考试：</span>
+    <div class="chips">
+      {% for e in exams %}
+      <a href="/analysis?cid={{ cid }}&exam={{ e.id }}"><button class="{{ 'on' if exam and e.id == exam.id }}">{{ e.name }}</button></a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if data %}
+<div class="kpis">
+  <div class="kpi"><div class="k">参考人数</div><div class="v num">{{ data.n }}<small>人</small></div><div class="d muted">满分 {{ exam.full|int }}</div></div>
+  <div class="kpi"><div class="k">平均分</div><div class="v num">{{ data.avg }}</div><div class="d muted">标准差 {{ data.std }}</div></div>
+  <div class="kpi"><div class="k">及格率</div><div class="v num">{{ data.pass_rate }}<small>%</small></div><div class="d muted">{{ data.pass }} 人及格</div></div>
+  <div class="kpi"><div class="k">优秀率</div><div class="v num">{{ data.ex_rate }}<small>%</small></div><div class="d muted">85% 以上 {{ data.excellent }} 人</div></div>
+</div>
+
+<div class="cards two">
+  <div class="panel">
+    <div class="panel-title">分数段分布</div>
+    <div class="panel-sub">按得分率划段，看整体形状</div>
+    <div class="chart" style="margin:2px 0 6px">
+      {{ chart.bars(dist_chart, 340, {'h': 210, 'ticks': 5, 'fmt': '%d', 'ml': 34, 'mb': 26})|safe }}
+    </div>
+    <div class="hr"></div>
+    <div class="hstack" style="gap:22px">
+      <div><div class="muted" style="font-size:12px">最高分</div><div class="num" style="font-weight:700;font-size:18px">{{ data.max }}</div></div>
+      <div><div class="muted" style="font-size:12px">最低分</div><div class="num" style="font-weight:700;font-size:18px">{{ data.min }}</div></div>
+      <div><div class="muted" style="font-size:12px">极差</div><div class="num" style="font-weight:700;font-size:18px">{{ (data.max - data.min)|round(1) }}</div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">成绩排名</div>
+    <div class="panel-sub">点学生名可以看他的历史轨迹</div>
+    <table class="tbl">
+      <thead><tr><th style="width:52px">名次</th><th>姓名</th><th class="r">分数</th><th class="r">得分率</th></tr></thead>
+      <tbody>
+        {% for r in data.rows %}
+        <tr>
+          <td><span class="num-badge {{ 'g1' if loop.index == 1 else ('g2' if loop.index == 2 else ('g3' if loop.index == 3 else '')) }}">{{ loop.index }}</span></td>
+          <td><a href="/students/{{ r.id }}">{{ r.name }}</a></td>
+          <td class="r num"><b>{{ r.score|round(1) }}</b></td>
+          <td class="r num">{{ (r.score / exam.full * 100)|round(1) }}%</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if trend.labels|length > 1 %}
+<div class="panel" style="margin-top:14px">
+  <div class="panel-title">历次考试得分率走势</div>
+  <div class="panel-sub">把所有考试的满分拉平，看班级整体在往上还是往下</div>
+  <div class="chart" style="margin-top:6px">
+    {{ chart.lines(trend.series, trend.labels, 940, trend.opts)|safe }}
+  </div>
+</div>
+{% endif %}
+{% elif exam %}
+<div class="panel"><div class="empty">这场考试还没有录入成绩</div></div>
+{% else %}
+<div class="panel"><div class="empty">还没有考试记录，先去「成绩录入」建一场</div></div>
+{% endif %}
+{% endblock %}

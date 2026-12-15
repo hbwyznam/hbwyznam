@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}错题集{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">错题集</h1>
+    <div class="page-desc">批改时留空的题自动进这里 · 当前共 {{ total }} 道次错题</div>
+  </div>
+  <div class="grow"></div>
+  <a class="btn btn-light btn-sm" href="/papers">去组题</a>
+</div>
+
+<div class="panel">
+  <div class="seg sm">
+    <a href="/wbank?tab=stu" class="{{ 'on' if tab == 'stu' }}">按学生看</a>
+    <a href="/wbank?tab=q" class="{{ 'on' if tab == 'q' }}">按题目看<b>{{ qlist|length }}</b></a>
+  </div>
+</div>
+
+{% if tab == 'stu' %}
+<div class="wb-two">
+  <div class="panel wb-side">
+    <div class="panel-title">学生 · 错题数</div>
+    <div class="wb-stus">
+      {% for s in studs %}
+      <a class="wb-stu {{ 'on' if s.id == sid }}" href="/wbank?tab=stu&sid={{ s.id }}">
+        <span class="wb-no">{{ s.no }}</span>
+        <span class="wb-nm">{{ s.name }}</span>
+        <span class="wb-ct {{ 'zero' if not cnt_stu.get(s.id) }}">{{ cnt_stu.get(s.id, 0) }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="wb-main">
+    {% set rows = by_stu.get(sid, []) %}
+    {% if rows %}
+    {% for r in rows %}
+    <div class="panel wb-card">
+      <div class="wb-h">
+        <span class="tag gray">{{ r.ptitle }}</span>
+        <span class="muted" style="font-size:12px">第 {{ r.no }} 题 · {{ r.qscore|int }} 分 · {{ r.at }}</span>
+        <span class="tag red">答错{% if r.q.kind %} · {{ r.q.kind }}{% endif %}</span>
+        <div class="grow"></div>
+        <a class="btn btn-ghost btn-sm" href="/qbank/{{ r.q.id }}">{{ ICON.edit|safe }} 看这道题</a>
+      </div>
+      <div class="q-stem">{{ r.q.stem }}</div>
+      {% if r.q.opts %}
+      <div class="qb-opts">
+        {% for o in r.q.opts %}<div class="qb-opt"><i>{{ 'ABCD'[loop.index0] }}</i><span>{{ o }}</span></div>{% endfor %}
+      </div>
+      {% endif %}
+      <div class="qb-ans"><b>答案</b>{{ r.q.answer }}</div>
+      {% if r.q.analysis %}<div class="qb-ana"><b>解析</b>{{ r.q.analysis }}</div>{% endif %}
+      {% if r.q.kps %}<div class="wb-kp">{{ ICON.kb|safe }} {{ r.q.kps }}</div>{% endif %}
+    </div>
+    {% endfor %}
+    {% else %}
+    <div class="panel muted" style="padding:36px;text-align:center">这个学生目前没有错题。</div>
+    {% endif %}
+  </div>
+</div>
+{% else %}
+<div class="wb-qlist">
+  {% for q in qlist %}
+  <div class="panel wb-card">
+    <div class="wb-h">
+      <span class="wb-big">{{ cnt_q[q.id] }}</span>
+      <span class="muted">人做错</span>
+      <span class="tag gray">{{ q.kind }}</span>
+      <span class="muted">{{ '★' * q.difficulty }}</span>
+      {% if q.kps %}<span class="tag blue">{{ q.kps }}</span>{% endif %}
+      <div class="grow"></div>
+      <a class="btn btn-ghost btn-sm" href="/qbank/{{ q.id }}">{{ ICON.edit|safe }} 改题</a>
+    </div>
+    <div class="q-stem">{{ q.stem }}</div>
+    <div class="qb-ans"><b>答案</b>{{ q.answer }}</div>
+    {% if q.analysis %}<div class="qb-ana"><b>解析</b>{{ q.analysis }}</div>{% endif %}
+    <div class="wb-who">
+      <span class="muted">错的人</span>
+      {% for w in by_q.get(q.id, []) %}
+      <a class="tag gray" href="/wbank?tab=stu&sid={{ w.sid }}">{{ sname.get(w.sid, '?') }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+  {% if not qlist %}
+  <div class="panel muted" style="padding:36px;text-align:center">还没有批改记录，去「组题 → 批改」跑一份卷子。</div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

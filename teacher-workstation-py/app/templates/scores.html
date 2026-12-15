@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}成绩录入{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">成绩录入</h1>
+    <div class="page-desc">{{ cur_class.name if cur_class }} · {{ exam.name if exam else '还没有考试' }}{% if exam %} · 满分 {{ exam.full|int }}{% endif %}</div>
+  </div>
+  <div class="grow"></div>
+  <div class="chips">
+    {% for c in classes %}
+    <a href="/scores?cid={{ c.id }}"><button class="{{ 'on' if c.id == cid }}">{{ c.name }}</button></a>
+    {% endfor %}
+  </div>
+</div>
+
+{% if exams %}
+<div class="panel" style="margin-bottom:14px">
+  <div class="hstack">
+    <span class="muted" style="font-size:12.5px">选择考试：</span>
+    <div class="chips">
+      {% for e in exams %}
+      <a href="/scores?cid={{ cid }}&exam={{ e.id }}"><button class="{{ 'on' if exam and e.id == exam.id }}">{{ e.name }} · {{ e.date }}</button></a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if exam %}
+<div class="panel">
+  <form method="post" action="/scores/save">
+    <input type="hidden" name="exam_id" value="{{ exam.id }}">
+    <div class="hstack" style="margin-bottom:12px">
+      <span class="panel-title" style="margin:0">{{ exam.name }}</span>
+      <span class="tag blue">{{ exam.kind }}</span>
+      <span class="muted" style="font-size:12.5px">{{ exam.subject }} · {{ exam.date }} · 满分 {{ exam.full|int }}</span>
+      <div class="grow"></div>
+      <span class="muted" style="font-size:12.5px">空格 = 没有成绩</span>
+    </div>
+    <table class="tbl">
+      <thead><tr><th style="width:74px">学号</th><th>姓名</th><th style="width:130px" class="r">分数</th></tr></thead>
+      <tbody>
+        {% for s in rows %}
+        <tr>
+          <td class="num">{{ s.no if s.no is not none else '—' }}</td>
+          <td>{{ s.name }}</td>
+          <td class="r"><input class="inp" style="height:32px;text-align:right" name="s{{ s.id }}" value="{{ s.score if s.score is not none else '' }}" inputmode="decimal"></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="hstack sec-gap">
+      <button class="btn btn-dark" type="submit">{{ ICON.check|safe }} 保存成绩</button>
+      <a class="btn btn-light" href="/analysis?cid={{ cid }}&exam={{ exam.id }}">看分析</a>
+    </div>
+  </form>
+</div>
+{% else %}
+<div class="panel"><div class="empty">先建一场考试，再来录成绩</div></div>
+{% endif %}
+
+<div class="panel sec-gap">
+  <div class="panel-title">{{ ICON.plus|safe }} 新建考试</div>
+  <div class="panel-sub">月考、期中、单元测都行，满分按实际填</div>
+  <form method="post" action="/exams/new">
+    <input type="hidden" name="cid" value="{{ cid }}">
+    <div class="row3">
+      <div class="field"><label>考试名称<span class="req">*</span></label><input class="inp" name="name" required placeholder="第二次月考"></div>
+      <div class="field"><label>学科</label><input class="inp" name="subject" value="{{ cfg.subject }}"></div>
+      <div class="field"><label>日期</label><input class="inp" name="date" type="date" value="{{ today }}"></div>
+    </div>
+    <div class="row3">
+      <div class="field"><label>满分</label><input class="inp" name="full" value="100"></div>
+      <div class="field"><label>类型</label>
+        <select class="sel" name="kind"><option>平时测验</option><option>月考</option><option>期中</option><option>期末</option></select>
+      </div>
+      <div class="field"><label>&nbsp;</label><button class="btn btn-dark" type="submit" style="width:100%">创建考试</button></div>
+    </div>
+  </form>
+</div>
+{% endblock %}

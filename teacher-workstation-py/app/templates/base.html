@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}教师班主任工作台{% endblock %}</title>
+<link rel="stylesheet" href="/static/app.css?v=2">
+<link rel="stylesheet" href="/static/extra.css?v=2">
+<link rel="stylesheet" href="/static/kb2.css?v=2">
+<link rel="stylesheet" href="/static/points.css?v=2">
+<link rel="stylesheet" href="/static/stu-hover.css?v=9">
+<link rel="stylesheet" href="/static/room-pick.css?v=4">
+<link rel="stylesheet" href="/static/room-hw.css?v=1">
+<link rel="stylesheet" href="/static/stu-page.css?v=5">
+<link rel="stylesheet" href="/static/grade.css?v=3">
+  <link rel="stylesheet" href="/static/room-honor.css?v=2">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%23171717'/><path d='M9 21V11h5a4 4 0 0 1 0 8h-5' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round'/><circle cx='23' cy='21' r='2' fill='white'/></svg>">
+</head>
+<body class="{% block bodyclass %}{% endblock %}">
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="2.5" y="2.5" width="19" height="19" rx="6" fill="#171717"/>
+        <path d="M7 8.5h10M7 12h6.5M7 15.5h4" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>
+        <circle cx="17" cy="15.5" r="2.2" fill="#2f7ff0"/>
+      </svg>
+      <div>
+        <div class="brand-name">教师班主任工作台</div>
+        <div class="brand-sub">{{ cfg.subject or '任课' }} · {{ classes|length }} 个班</div>
+      </div>
+    </div>
+
+    <form class="search" action="/students" method="get">
+      {{ ICON.search|safe }}
+      <input name="q" placeholder="搜索学生姓名 / 学号" autocomplete="off">
+    </form>
+
+    <nav class="nav">
+      <div class="nav-label">教学</div>
+      <a href="/" title="课堂" class="{{ 'on' if nav == 'class' }}"><span class="ico">{{ ICON.room|safe }}</span><span class="t">课堂</span></a>
+      <a href="/timetable" title="课表" class="{{ 'on' if nav == 'timetable' }}"><span class="ico">{{ ICON.cal|safe }}</span><span class="t">课表</span></a>
+      <a href="/progress" title="教学进度" class="{{ 'on' if nav == 'progress' }}"><span class="ico">{{ ICON.flag|safe }}</span><span class="t">教学进度</span></a>
+      <div class="nav-label">备课</div>
+      <a href="/prep" title="教案设计" class="{{ 'on' if nav == 'prep' }}"><span class="ico">{{ ICON.bulb|safe }}</span><span class="t">教案设计</span></a>
+      <a href="/cw" title="互动课件" class="{{ 'on' if nav == 'cw' }}"><span class="ico">{{ ICON.layers|safe }}</span><span class="t">互动课件</span></a>
+      <a href="/kb" title="知识库" class="{{ 'on' if nav == 'kb' }}"><span class="ico">{{ ICON.kb|safe }}</span><span class="t">知识库</span></a>
+      <a href="/kb?ai=1" title="AI 生成体系" class="{{ 'on' if nav == 'kbai' }}"><span class="ico">{{ ICON.spark|safe }}</span><span class="t">AI 生成体系</span></a>
+      <a href="/files" title="资料库" class="{{ 'on' if nav == 'files' }}"><span class="ico">{{ ICON.doc|safe }}</span><span class="t">资料库</span></a>
+      <div class="nav-label">作业与题目</div>
+      <a href="/homework" title="作业" class="{{ 'on' if nav == 'homework' }}"><span class="ico">{{ ICON.clip|safe }}</span><span class="t">作业</span></a>
+      <a href="/qbank" title="题库" class="{{ 'on' if nav == 'qbank' }}"><span class="ico">{{ ICON.book|safe }}</span><span class="t">题库</span></a>
+      <a href="/papers" title="组题" class="{{ 'on' if nav == 'papers' }}"><span class="ico">{{ ICON.layers|safe }}</span><span class="t">组题</span></a>
+      <a href="/grade" title="批改" class="{{ 'on' if nav == 'grade' }}"><span class="ico">{{ ICON.check|safe }}</span><span class="t">批改</span></a>
+      <a href="/wbank" title="错题集" class="{{ 'on' if nav == 'wbank' }}"><span class="ico">{{ ICON.wrong|safe }}</span><span class="t">错题集</span></a>
+      <a href="/scores" title="成绩录入" class="{{ 'on' if nav == 'scores' }}"><span class="ico">{{ ICON.edit|safe }}</span><span class="t">成绩录入</span></a>
+      <a href="/analysis" title="成绩分析" class="{{ 'on' if nav == 'analysis' }}"><span class="ico">{{ ICON.chart|safe }}</span><span class="t">成绩分析</span></a>
+      <div class="nav-label">班级</div>
+      <a href="/room" title="教室大屏" class="{{ 'on' if nav == 'room' }}" target="_blank"><span class="ico">{{ ICON.room|safe }}</span><span class="t">教室大屏</span></a>
+      <a href="/honor" title="数据轮播" class="{{ 'on' if nav == 'honor' }}"><span class="ico">{{ ICON.medal|safe }}</span><span class="t">数据轮播</span></a>
+      <a href="/students" title="学生名单" class="{{ 'on' if nav == 'students' }}"><span class="ico">{{ ICON.users|safe }}</span><span class="t">学生名单</span>
+        <span class="cnt">{{ stu_total if stu_total is defined else '' }}</span></a>
+      <a href="/seats" title="排座" class="{{ 'on' if nav == 'seats' }}"><span class="ico">{{ ICON.grid|safe }}</span><span class="t">排座</span></a>
+      <a href="/duty" title="值日" class="{{ 'on' if nav == 'duty' }}"><span class="ico">{{ ICON.timer|safe }}</span><span class="t">值日</span></a>
+      <a href="/attendance" title="考勤" class="{{ 'on' if nav == 'attendance' }}"><span class="ico">{{ ICON.check|safe }}</span><span class="t">考勤</span></a>
+      <a href="/points" title="课堂积分" class="{{ 'on' if nav == 'points' }}"><span class="ico">{{ ICON.star|safe }}</span><span class="t">课堂积分</span></a>
+      <a href="/classes" title="班级管理" class="{{ 'on' if nav == 'classes' }}"><span class="ico">{{ ICON.grid|safe }}</span><span class="t">班级管理</span></a>
+      <a href="/import" title="Excel 导入" class="{{ 'on' if nav == 'import' }}"><span class="ico">{{ ICON.down|safe }}</span><span class="t">Excel 导入</span></a>
+    </nav>
+
+    <div class="side-foot">
+      <nav class="nav">
+        <a href="/settings" title="设置" class="{{ 'on' if nav == 'settings' }}"><span class="ico">{{ ICON.gear|safe }}</span><span class="t">设置</span></a>
+      </nav>
+      <a class="me" href="/settings">
+        <svg class="ava" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="16" fill="#ececea"/>
+          <circle cx="16" cy="12.5" r="5" fill="#c8c8c4"/>
+          <path d="M5.5 30c1.2-6 5.4-9 10.5-9s9.3 3 10.5 9z" fill="#c8c8c4"/>
+        </svg>
+        <div>
+          <div class="me-name">{{ cfg.teacher or '未设置' }}</div>
+          <div class="me-sub">{{ cur_class.name if cur_class else '没有班级' }}</div>
+        </div>
+      </a>
+      <div class="sign">Python · FastAPI</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="page">
+      {% block page %}{% endblock %}
+    </div>
+  </main>
+</div>
+<div class="nav-tip" id="navTip"></div>
+<script>
+/* 窄屏侧栏折叠成图标后，鼠标悬停给出名称气泡（原生 title 气泡太慢，且会被侧栏滚动裁剪） */
+(function () {
+  var tip = document.getElementById('navTip');
+  if (!tip) return;
+  var narrow = window.matchMedia('(max-width: 1200px)');
+  function place(a) {
+    var r = a.getBoundingClientRect();
+    tip.style.left = Math.round(r.right + 10) + 'px';
+    tip.style.top = Math.round(r.top + r.height / 2) + 'px';
+  }
+  function hide() { tip.classList.remove('on'); }
+  document.querySelectorAll('.side .nav a[title]').forEach(function (a) {
+    a.dataset.tip = a.getAttribute('title');
+    a.removeAttribute('title');           // 去掉原生 title，避免两个气泡叠着出
+  });
+  document.addEventListener('mouseover', function (e) {
+    var a = e.target.closest && e.target.closest('.side .nav a[data-tip]');
+    if (!a || !narrow.matches) return;
+    tip.textContent = a.dataset.tip;
+    place(a);
+    tip.classList.add('on');
+  });
+  document.addEventListener('mouseout', function (e) {
+    var a = e.target.closest && e.target.closest('.side .nav a[data-tip]');
+    if (a) hide();
+  });
+  document.addEventListener('click', hide);
+  document.addEventListener('scroll', hide, true);
+  window.addEventListener('blur', hide);
+})();
+</script>
+{% block extra %}{% endblock %}
+</body>
+</html>

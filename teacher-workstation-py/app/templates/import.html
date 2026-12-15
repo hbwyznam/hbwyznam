@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Excel 导入{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Excel 导入</h1>
+    <div class="page-desc">名单、题库、成绩都能一次性导进来 · 先下模板，照着填，文件名随便</div>
+  </div>
+  <div class="grow"></div>
+</div>
+
+{% if ok or skip or err %}
+<div class="panel im-hint {{ 'bad' if err and not ok }}">
+  {% if ok %}<b>导入成功 {{ ok }} 条</b>{% endif %}
+  {% if skip %}<span class="muted">　跳过 {{ skip }} 条（已存在）</span>{% endif %}
+  {% if err %}<span style="color:var(--red)">　{{ err }} 条没导进去（缺姓名/题干/分数，或班级、学生对不上）</span>{% endif %}
+</div>
+{% endif %}
+
+<div class="panel">
+  <div class="seg sm">
+    {% for k, t in [('students','学生名单'),('qbank','题库'),('scores','成绩')] %}
+    <a href="/import?type={{ k }}" class="{{ 'on' if type == k }}">{{ t }}<b>{{ counts[k] }}</b></a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="im-card panel">
+  <div class="im-h">
+    <div>
+      <div class="im-t">{{ {'students':'导入学生名单','qbank':'导入题库','scores':'导入成绩'}[type] }}</div>
+      <div class="im-d muted">{{ tdesc[type] }}</div>
+    </div>
+    <div class="grow"></div>
+    <a class="btn btn-light btn-sm" href="/import/tpl/{{ type }}">{{ ICON.down|safe }} 下载模板</a>
+  </div>
+
+  <div class="im-cols">
+    <span class="muted">模板列：</span>
+    {% for c in tpls[type] %}<span class="tag gray">{{ c }}</span>{% endfor %}
+  </div>
+
+  <form method="post" action="/import/{{ type }}" enctype="multipart/form-data">
+    <label class="fl-drop">
+      <input type="file" name="f" accept=".xlsx,.xlsm" required>
+      <span class="fl-drop-i">{{ ICON.down|safe }}</span>
+      <span class="fl-drop-t">点击选择 Excel 文件</span>
+      <span class="muted fl-drop-n">支持 .xlsx / .xlsm，只读第一个工作表的第一个表格</span>
+    </label>
+    {% if type != 'students' %}
+    <div class="field" style="max-width:320px"><label>导入到班级</label>
+      <select class="sel" name="cid">
+        {% for c in classes %}<option value="{{ c.id }}" {{ 'selected' if c.id == cid }}>{{ c.name }}</option>{% endfor %}
+      </select>
+      <div class="hint">表格里没写班级、或班级名对不上时，都进这个班</div>
+    </div>
+    {% else %}
+    <input type="hidden" name="cid" value="{{ cid }}">
+    <div class="hint" style="margin-bottom:12px">表格里「班级」写「{{ cur_class.name if cur_class }}」这类全名就直接进对应班；留空进当前班</div>
+    {% endif %}
+    <button class="btn btn-dark" type="submit">开始导入</button>
+  </form>
+</div>
+
+<div class="panel im-note">
+  <div class="panel-title">导入前注意</div>
+  <ul class="im-list">
+    <li>第一行必须是表头（跟模板一样），程序按表头名字找列，顺序可以换。</li>
+    <li>名单按「班级 + 姓名」判重，同一个人不会重复导入；学号留空自动往后排。</li>
+    <li>题库不看重复，导两次就有两份，导错去 <a href="/qbank">题库</a> 删。</li>
+    <li>成绩按「考试名称 + 学生」唯一，重复导同一场考试会覆盖分数，不会翻倍。</li>
+  </ul>
+</div>
+{% endblock %}

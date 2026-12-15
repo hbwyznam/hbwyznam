@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}互动课件 · 教师班主任工作台{% endblock %}
+
+{% block page %}
+<style>
+  .cwlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .cwc { border: 1px solid var(--line, #ececea); border-radius: 16px; background: #fff; overflow: hidden; display: flex; flex-direction: column; }
+  .cwc-h { padding: 16px 18px 10px; }
+  .cwc-t { font-size: 16px; font-weight: 650; letter-spacing: .2px; }
+  .cwc-m { margin-top: 6px; font-size: 12.5px; color: var(--muted); display: flex; gap: 10px; }
+  .cwc-p { margin: 10px 18px 0; font-size: 12.5px; color: var(--muted); line-height: 1.7; min-height: 40px; }
+  .cwc-f { margin-top: auto; padding: 12px 18px 16px; display: flex; gap: 8px; align-items: center; }
+  .cwc-f .grow { flex: 1; }
+  .tpl-group { margin-top: 18px; }
+  .tpl-group h4 { margin: 0 0 10px; font-size: 13px; font-weight: 650; color: var(--muted); letter-spacing: .08em; }
+  .tpl-box { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .tpl-b { text-align: left; border: 1px solid var(--line, #ececea); background: #fff; border-radius: 12px; padding: 11px 13px; cursor: pointer; font: inherit; }
+  .tpl-b:hover { border-color: #cfcec7; background: #fafaf9; }
+  .tpl-b b { display: block; font-size: 13.5px; font-weight: 620; }
+  .tpl-b span { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); line-height: 1.55; }
+  .tpl-b i { font-style: normal; font-size: 11px; color: #2a78d6; }
+  .empty { padding: 40px 0; text-align: center; color: var(--muted); font-size: 13.5px; }
+  .cwprev { border: 1px solid var(--line, #ececea); border-radius: 14px; overflow: hidden; background: #e9e9e7; aspect-ratio: 16 / 9; }
+  .cwprev iframe { width: 100%; height: 100%; border: 0; display: block; pointer-events: none; }
+</style>
+
+<div class="page-head">
+  <div>
+    <h1>互动课件</h1>
+    <p class="sub">原版的放映内核和 33 种页面模板都在这里：翻页、目录、全屏、小组计分、自动轮播。也可以投到班级大屏里当一页轮播。</p>
+  </div>
+  <div class="acts">
+    <button class="btn btn-light" type="button" onclick="document.getElementById('tplWrap').scrollIntoView({behavior:'smooth'})">从模板新建</button>
+  </div>
+</div>
+
+{% if rows %}
+<div class="cwlist">
+  {% for r in rows %}
+  <div class="cwc">
+    <div class="cwprev">
+      <iframe src="/cw/{{ r.id }}/play?lean=1&auto=0" loading="lazy" tabindex="-1" aria-hidden="true"></iframe>
+    </div>
+    <div class="cwc-h">
+      <div class="cwc-t">{{ r.title }}</div>
+      <div class="cwc-m">
+        <span>{{ r.sub or '未分学科' }}</span>
+        <span>{{ r.n }} 页</span>
+        <span>{{ r.updated_at or '' }}</span>
+      </div>
+    </div>
+    <div class="cwc-f">
+      <a class="btn btn-dark btn-sm" href="/cw/{{ r.id }}/play" target="_blank">放映</a>
+      <a class="btn btn-light btn-sm" href="/cw/{{ r.id }}">编辑</a>
+      <span class="grow"></span>
+      <form method="post" action="/cw/{{ r.id }}/delete" onsubmit="return confirm('删掉《{{ r.title }}》？');">
+        <button class="btn btn-light btn-sm" type="submit">删除</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><div class="empty">还没有课件。往下翻，从模板库挑一个开始。</div></div>
+{% endif %}
+
+<div class="card" id="tplWrap" style="margin-top:22px">
+  <h2>模板库 <small id="tplCount">33 种页面 · 点一下就用示例内容建课件</small></h2>
+  <div id="tplBox"><div class="empty">正在加载模板…</div></div>
+</div>
+
+<form id="newForm" method="post" action="/cw/new" hidden>
+  <input name="title"><input name="sub"><input name="scenes">
+</form>
+
+<script src="/static/cw-core.js?v=4"></script>
+<script>
+(function () {
+  var SUB_ORDER = ['通用', '数学', '物理', '化学', '语文', '英语', '生物', '地理', '历史', '道法'];
+  var box = document.getElementById('tplBox');
+  var groups = {};
+  CW.order.forEach(function (t) {
+    var d = CW.types[t];
+    if (!d) return;
+    var subs = (d.sub && d.sub.length) ? d.sub : ['通用'];
+    var main = subs[0];
+    (groups[main] = groups[main] || []).push({ t: t, d: d });
+  });
+  var html = '', total = 0;
+  var subs = Object.keys(groups).sort(function (a, b) {
+    var ia = SUB_ORDER.indexOf(a), ib = SUB_ORDER.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
+  subs.forEach(function (s) {
+    var items = groups[s], btns = '';
+    items.forEach(function (it) {
+      var d = it.d, ps = (d.presets && d.presets.length) ? d.presets : null;
+      if (!ps) {
+        btns += '<button type="button" class="tpl-b" data-type="' + it.t + '" data-pi="0" data-blank="1">' +
+          '<b>' + d.name + '</b><span>' + (d.desc || '') + '</span><i>空白页</i></button>';
+        total++;
+        return;
+      }
+      ps.forEach(function (p, i) {
+        var nm = p.name || d.name;
+        btns += '<button type="button" class="tpl-b" data-type="' + it.t + '" data-pi="' + i + '">' +
+          '<b>' + nm + '</b><span>' + (p.desc || d.desc || '') + '</span>' +
+          '<i>' + (d.name !== nm ? d.name + ' · ' : '') + '点一下建课件</i></button>';
+        total++;
+      });
+    });
+    html += '<div class="tpl-group"><h4>' + s + '</h4><div class="tpl-box">' + btns + '</div></div>';
+  });
+  box.innerHTML = html;
+  document.getElementById('tplCount').textContent = '33 种页面 · ' + total + ' 个现成示例 · 点一下就用它建课件';
+
+  box.addEventListener('click', function (e) {
+    var b = e.target.closest('.tpl-b');
+    if (!b) return;
+    var t = b.getAttribute('data-type'), d = CW.types[t], pi = +b.getAttribute('data-pi');
+    var p = (d.presets && d.presets[pi]) || {};
+    var scene = { type: t, title: p.title || d.name, p: p.p || {} };
+    var form = document.getElementById('newForm');
+    form.title.value = p.title || d.name;
+    form.sub.value = (d.sub && d.sub[0]) || '';
+    form.scenes.value = JSON.stringify([scene]);
+    form.submit();
+  });
+})();
+</script>
+{% endblock %}

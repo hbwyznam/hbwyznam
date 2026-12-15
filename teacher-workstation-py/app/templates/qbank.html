@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}题库{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">题库</h1>
+    <div class="page-desc">共 {{ stat.total }} 道题 · 按题型、难度、知识点筛；组卷在「组题」，批改在「批改」</div>
+  </div>
+  <div class="grow"></div>
+  <a class="btn btn-light btn-sm" href="/import?type=qbank">{{ ICON.down|safe }} 批量导入</a>
+  <a class="btn btn-dark btn-sm" href="/qbank/new">{{ ICON.plus|safe }} 新建题目</a>
+</div>
+
+<div class="panel qb-filters">
+  <div class="seg sm">
+    <a href="/qbank{{ '?q=' ~ q if q }}" class="{{ 'on' if not kind }}">全部<b>{{ stat.total }}</b></a>
+    {% for k in kinds %}
+    <a href="/qbank?kind={{ k }}{{ '&q=' ~ q if q }}" class="{{ 'on' if kind == k }}">{{ k }}<b>{{ stat.kinds[k] }}</b></a>
+    {% endfor %}
+  </div>
+  <div class="grow"></div>
+  <form class="search qb-search" action="/qbank" method="get">
+    {{ ICON.search|safe }}
+    <input name="q" value="{{ q }}" placeholder="搜题干 / 答案 / 知识点" autocomplete="off">
+  </form>
+  <div class="seg sm">
+    <a href="/qbank{{ '?q=' ~ q if q }}" class="{{ 'on' if not diff }}">难度不限</a>
+    {% for d in [1,2,3,4,5] %}
+    <a href="/qbank?diff={{ d }}{{ '&q=' ~ q if q }}" class="{{ 'on' if diff == d }}">{{ d }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+{% if stat.kps %}
+<div class="qb-kps">
+  <span class="muted">知识点</span>
+  {% for k in stat.kps %}
+  <a class="tag {{ 'blue' if kp == k }}" href="/qbank?kp={{ k }}">{{ k }}</a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="qb-list">
+  {% for r in rows %}
+  <div class="panel qb-item">
+    <div class="qb-h">
+      <span class="tag gray">{{ r.kind }}</span>
+      <span class="qb-diff">{{ '★' * r.difficulty }}{{ '☆' * (5 - r.difficulty) }}</span>
+      {% if r.kps %}<span class="tag blue">{{ r.kps }}</span>{% endif %}
+      {% if r.tags %}<span class="tag amber">{{ r.tags }}</span>{% endif %}
+      <div class="grow"></div>
+      {% if r.papers %}<span class="muted" style="font-size:12px">已用在 {{ r.papers }} 份卷子</span>{% endif %}
+      <a class="btn btn-ghost btn-sm" href="/qbank/{{ r.id }}">{{ ICON.edit|safe }} 编辑</a>
+      <form method="post" action="/qbank/{{ r.id }}/delete" onsubmit="return confirm('删掉这道题？组好的卷子里也会去掉。')">
+        <button class="btn btn-ghost btn-sm" type="submit" style="color:var(--red)">{{ ICON.trash|safe }}</button>
+      </form>
+    </div>
+    <div class="q-stem">{{ r.stem }}</div>
+    {% if r.opts %}
+    <div class="qb-opts">
+      {% for o in r.opts %}<div class="qb-opt"><i>{{ 'ABCD'[loop.index0] }}</i><span>{{ o }}</span></div>{% endfor %}
+    </div>
+    {% endif %}
+    <div class="qb-ans"><b>答案</b>{{ r.answer }}</div>
+    {% if r.analysis %}<div class="qb-ana"><b>解析</b>{{ r.analysis }}</div>{% endif %}
+  </div>
+  {% endfor %}
+  {% if not rows %}
+  <div class="panel muted" style="padding:40px;text-align:center">没找到题目。换个关键词，或者点右上「新建题目」。</div>
+  {% endif %}
+</div>
+{% endblock %}

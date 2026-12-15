@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}{{ card.title }} · 知识卡片{% endblock %}
+
+{% macro body(t) %}{% for ln in (t or '').split('\n') %}{% if ln.strip() %}{% if ln.strip().startswith('[-]') %}<div class="kb-ln li">{{ ln.strip()[3:]|e }}</div>{% else %}<div class="kb-ln">{{ ln|e }}</div>{% endif %}{% endif %}{% endfor %}{% endmacro %}
+
+{% block page %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">知识卡片</h1>
+    <div class="page-desc">{{ card.kind }} · {{ card.ntitle or '整章' }} · 建于 {{ card.created_at or '—' }}</div>
+  </div>
+  <div class="grow"></div>
+  <a class="btn btn-light btn-sm" href="/kb?bid={{ card.bid }}&uid={{ card.uid }}">{{ ICON.back|safe }} 返回知识体系</a>
+  <form method="post" action="/kb/fav/{{ card.id }}">
+    <button class="btn btn-light btn-sm" type="submit">
+      <span style="color:{{ '#d99a00' if card.fav else 'inherit' }}">{{ ICON.star|safe }}</span> {{ '已收藏' if card.fav else '收藏' }}</button>
+  </form>
+  <form method="post" action="/kb/card/{{ card.id }}/delete" onsubmit="return confirm('删掉这张卡片？')">
+    <button class="btn btn-ghost btn-sm" type="submit" style="color:var(--red)">{{ ICON.trash|safe }} 删除</button>
+  </form>
+</div>
+
+<div class="kb-layout" style="grid-template-columns:minmax(0,1fr) 380px">
+  <div class="panel">
+    <form method="post" action="/kb/card/{{ card.id }}">
+      <div class="field"><label>类型<span class="req">*</span></label>
+        <div class="chips kb2-kinds">
+          {% for k in kinds %}
+          <button type="button" class="kb2-kd {{ 'on' if card.kind == k }}" data-v="{{ k }}">
+            <i style="background:{{ kbcolor[k] }}"></i>{{ k }}</button>
+          {% endfor %}
+        </div>
+        <input type="hidden" name="kind" value="{{ card.kind }}">
+      </div>
+      <div class="row2">
+        <div class="field"><label>挂到哪一节<span class="req">*</span></label>
+          <select class="sel" name="nid">
+            <option value="0">整章</option>
+            {% for n in nodes %}<option value="{{ n.id }}" {{ 'selected' if card.nid == n.id }}>{{ n.no }} {{ n.title }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field"><label>标签（选填）</label>
+          <select class="sel" name="tags">
+            <option value="">—</option>
+            {% for t in tags %}<option {{ 'selected' if card.tags == t }}>{{ t }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="field"><label>标题<span class="req">*</span></label>
+        <input class="inp" name="title" value="{{ card.title }}" required></div>
+      <div class="field"><label>定义 / 内容<span class="req">*</span></label>
+        <div class="kb2-ta">
+          <textarea class="inp" name="body" rows="10">{{ card.body or '' }}</textarea>
+          <button type="button" class="kb2-fx" onclick="kbFx(this)" title="插入公式占位">fx 公式</button>
+        </div>
+        <div class="kb2-hint">一行一条；[-] 开头的行显示成圆点。公式用 \( \) 括起来，按原文保存。</div>
+      </div>
+      <div class="field"><label>理解要点、举例（选填）</label>
+        <div class="kb2-ta">
+          <textarea class="inp" name="note" rows="4">{{ card.note or '' }}</textarea>
+          <button type="button" class="kb2-fx" onclick="kbFx(this)" title="插入公式占位">fx 公式</button>
+        </div>
+      </div>
+      <div class="field"><label>来源（选填）</label>
+        <input class="inp" name="src" value="{{ card.src or '' }}" placeholder="如：教材 P108、教参、2026 中考"></div>
+      <button class="btn btn-dark" type="submit">保存</button>
+    </form>
+  </div>
+
+  <div>
+    <div class="panel">
+      <div class="panel-title">卡片长这样</div>
+      <div class="kb-cards" style="columns:1;margin-top:10px">
+        <div class="kb-card" style="--c:{{ card.color }}">
+          <div class="kb-card-h"><span class="kb-type" style="--c:{{ card.color }}">{{ card.kind }}</span><b>{{ card.title }}</b></div>
+          <div class="kb-card-b">{{ body(card.body) }}</div>
+          {% if card.note %}<div class="kb-card-m">{{ body(card.note) }}</div>{% endif %}
+          <div class="kb-card-f">
+            {% if card.tags %}<span class="tag amber">{{ card.tags }}</span>{% endif %}
+            <span class="lnk">{{ card.ntitle or '整章' }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="kb2-note" style="margin-top:12px">
+        来源：{{ card.src or '—' }}　·　最后改动：{{ card.updated_at or card.created_at or '—' }}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra %}
+<script>
+(function () {
+  document.querySelectorAll('.kb2-kinds').forEach(function (box) {
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('.kb2-kd');
+      if (!b) return;
+      box.querySelectorAll('.kb2-kd').forEach(function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+      var inp = box.parentElement.querySelector('input[name="kind"]');
+      if (inp) inp.value = b.dataset.v;
+    });
+  });
+  window.kbFx = function (btn) {
+    var ta = btn.parentElement.querySelector('textarea');
+    if (!ta) return;
+    var s = ta.selectionStart || 0, e = ta.selectionEnd || 0, v = ta.value;
+    ta.value = v.slice(0, s) + '\\( \\)' + v.slice(e);
+    ta.focus();
+    ta.selectionStart = ta.selectionEnd = s + 3;
+  };
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}作业{% endblock %}
+{% block bodyclass %}hw-body{% endblock %}
+
+{% block page %}
+<div class="hw">
+  <div class="hw-top">
+    <div>
+      <div class="hw-title">作业</div>
+      <div class="hw-meta">共布置 {{ rows|length }} 次 · {{ unchecked }} 次还没检查</div>
+    </div>
+    <div class="hw-grow"></div>
+    <a class="hw-btn" href="/export">导出记录</a>
+    <a class="hw-btn dark" href="#hwNew">＋ 布置作业</a>
+  </div>
+
+  <div class="hw-tabs">
+    <a class="hw-tab {{ 'on' if not request.query_params.get('hid') }}" href="/homework?cid={{ cid }}">全部作业</a>
+    {% for c in classes %}
+    <a class="hw-tab {{ 'on' if c.id == cid }}" href="/homework?cid={{ c.id }}">{{ c.name }}</a>
+    {% endfor %}
+  </div>
+
+  <div class="hw-main">
+    <aside class="hw-list">
+      {% for h in rows %}
+      <a class="hw-item {{ 'on' if cur and h.id == cur.id }}" href="/homework?cid={{ cid }}&hid={{ h.id }}">
+        <div class="t">{{ h.title }}</div>
+        <div class="s">
+          <span class="dot {{ 'red' if not h.checked else 'teal' }}"></span>{{ h.subject or '作业' }} · {{ h.date or '' }}
+          {% if h.date %} · {{ h.wd }}{% endif %}
+          {% if h.checked %}<span class="tag green">已检查</span>{% else %}<span class="tag amber">未检查</span>{% endif %}
+        </div>
+        {% if h.tot %}
+        <div class="bar"><i style="width:{{ (h.ok * 100 / h.tot)|round|int }}%"></i></div>
+        <div class="n">{{ h.ok }}/{{ h.tot }}</div>
+        {% endif %}
+      </a>
+      {% endfor %}
+      {% if not rows %}<div class="hw-none">还没有布置作业</div>{% endif %}
+    </aside>
+
+    <div class="hw-detail">
+      {% if cur %}
+      <div class="hw-dhead">
+        <div>
+          <div class="hw-dtitle">错题整理</div>
+          <div class="hw-dsub">
+            <span class="dot {{ 'red' if not cur.checked else 'teal' }}"></span>{{ cur.subject or '作业' }} · 订正
+            · {{ cur.date or '' }} 布置 · {{ cur.due or cur.date or '' }} 交
+          </div>
+        </div>
+        <div class="hw-grow"></div>
+        <a class="hw-btn" href="/homework?cid={{ cid }}&hid={{ cur.id }}">编辑</a>
+        <form method="post" action="/homework/{{ cur.id }}/st" style="display:inline">
+          <input type="hidden" name="st" value="已交">
+          <button class="hw-btn" type="submit">复制未交名单</button>
+        </form>
+        <form method="post" action="/homework/{{ cur.id }}/bulk" style="display:inline"
+              onsubmit="return confirm('把这批作业全部标记为已检查？')">
+          <input type="hidden" name="to" value="全部已交">
+          <button class="hw-btn dark" type="submit">全部已交</button>
+        </form>
+      </div>
+
+      <div class="hw-note">用红笔订正，写清错因</div>
+
+      <div class="hw-stats">
+        <span>共 {{ cells|length }} 人</span>
+        <span class="s-ok">已交 {{ stat['已交'] }}</span>
+        <span class="s-best">优秀 {{ stat['优秀'] }}</span>
+        <span class="s-fix">需订正 {{ stat['需订正'] }}</span>
+        <span class="s-no">未交 {{ stat['未交'] }}</span>
+        <span class="s-tip">登记 {{ stat['已交'] + stat['优秀'] + stat['需订正'] }} 人</span>
+      </div>
+
+      <div class="hw-grid">
+        {% for s in cells %}
+        <form method="post" action="/homework/{{ cur.id }}/st" class="hw-stu">
+          <input type="hidden" name="sid" value="{{ s.id }}">
+          <input type="hidden" name="st" value="cycle">
+          <button type="submit" class="st-{{ s.st }}" title="点一下切换：未交 → 已交 → 优秀 → 需订正">
+            <span class="ava">{{ s.name[:1] }}</span>
+            <span class="nm">{{ s.name }}</span>
+            <span class="bd">{{ {'已交':'', '优秀':'优', '需订正':'订', '未交':'未'}[s.st] }}</span>
+          </button>
+        </form>
+        {% endfor %}
+      </div>
+
+      <div class="hw-batch">
+        <span class="lbl">批量：</span>
+        {% for to in ['全部已交', '全部优秀', '全部未交', '全部需订正'] %}
+        <form method="post" action="/homework/{{ cur.id }}/bulk">
+          <input type="hidden" name="to" value="{{ to }}">
+          <button type="submit">{{ to }}</button>
+        </form>
+        {% endfor %}
+        <div class="grow"></div>
+        <form method="post" action="/homework/{{ cur.id }}/delete" onsubmit="return confirm('删除这次作业？')">
+          <button type="submit" class="del">删除这次作业</button>
+        </form>
+      </div>
+
+      <div class="hw-two">
+        <div class="hw-panel">
+          <div class="hw-ph">{{ cur_class.name if cur_class }} · 最近作业上交率</div>
+          <div class="hw-ps">已交（含优秀、需订正）+ 已登记人数</div>
+          <div class="chart">{{ chart|safe }}</div>
+        </div>
+        <div class="hw-panel">
+          <div class="hw-ph">经常不交的同学</div>
+          <div class="hw-ps">本学期累计未交 2 次及以上</div>
+          <div class="hw-miss">
+            {% for m in miss %}
+            <div class="row">
+              <span class="ava">{{ m.name[:1] }}</span>
+              <span class="nm">{{ m.name }}</span>
+              <span class="cnt">未交 {{ m.n }} 次</span>
+            </div>
+            {% endfor %}
+            {% if not miss %}<div class="hw-none">没有经常不交的同学</div>{% endif %}
+          </div>
+          <a class="hw-btn wide" href="/students?cid={{ cid }}">给家长与沟通消息</a>
+        </div>
+      </div>
+      {% else %}
+      <div class="hw-panel"><div class="hw-none">先布置一次作业，这里会出现错题整理</div></div>
+      {% endif %}
+
+      <div class="hw-panel" id="hwNew">
+        <div class="hw-ph">{{ ICON.clip|safe }} 布置作业</div>
+        <div class="hw-ps">布置完学生名单会自动按「未交」建好，点名字就能改状态</div>
+        <form method="post" action="/homework/new">
+          <input type="hidden" name="cid" value="{{ cid }}">
+          <div class="row3">
+            <div class="field"><label>类型</label>
+              <select class="sel" name="kind"><option>作业</option><option>预习</option><option>订正</option><option>背诵</option><option>小测</option></select>
+            </div>
+            <div class="field"><label>学科</label><input class="inp" name="subject" value="{{ cfg.subject }}"></div>
+            <div class="field"><label>布置日期</label><input class="inp" name="date" type="date" value="{{ today }}"></div>
+          </div>
+          <div class="field"><label>内容<span class="req">*</span></label><input class="inp" name="title" required placeholder="练习册 P24 1-8 题"></div>
+          <div class="row2">
+            <div class="field"><label>截止日期</label><input class="inp" name="due" type="date" value="{{ today }}"></div>
+            <div class="field"><label>备注</label><input class="inp" name="note" placeholder="可选"></div>
+          </div>
+          <button class="btn btn-dark" type="submit">布置下去</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

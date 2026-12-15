@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}教学进度{% endblock %}
+{% block bodyclass %}pg-body{% endblock %}
+
+{% block page %}
+<div class="pg">
+  <div class="pg-top">
+    <div>
+      <div class="pg-title">教学进度</div>
+      <div class="pg-meta">{{ head_cls|length }} 个班 · 共 {{ table|length }} 个课题</div>
+    </div>
+    <div class="pg-grow"></div>
+    <a class="pg-btn" href="/export">导出</a>
+    <a class="pg-btn dark" href="/settings">原始数据</a>
+  </div>
+
+  <div class="pg-cards">
+    {% for k in cards %}
+    <a class="pg-card {{ 'ok' if k.pct >= 100 }}" href="/progress?cid={{ k.id }}">
+      <div class="h"><span class="dot {{ ['blue','red','teal','amber','violet'][loop.index0 % 5] }}"></span>{{ k.name }}
+        {% if k.pct >= 100 %}<span class="tag green">进度正常</span>{% elif k.lag %}<span class="tag gray">未讲 {{ k.lag }} 个</span>{% endif %}
+      </div>
+      <div class="v"><b>{{ k.done }}</b><span>/ {{ k.total }} 个课题</span></div>
+      <div class="bar"><i style="width:{{ k.pct }}%"></i></div>
+      <div class="s">当前：{{ k.next or k.state }}</div>
+    </a>
+    {% endfor %}
+  </div>
+
+  <div class="pg-panel">
+    <div class="pg-h">课题清单</div>
+    <div class="pg-sub">点格子标记某个班讲完了；再点一次撤回。课时来自课题登记，完成周次便于对照课表。</div>
+    <table class="pg-tbl">
+      <thead>
+        <tr>
+          <th class="c-no">#</th>
+          <th class="c-tt">课题</th>
+          <th class="c-h">课时</th>
+          {% for cc in head_cls %}
+          <th><span class="dot {{ ['blue','red','teal','amber','violet'][loop.index0 % 5] }}"></span>{{ cc.name }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in table %}
+        <tr>
+          <td class="c-no">{{ r.no }}</td>
+          <td class="c-tt"><b>{{ r.title }}</b></td>
+          <td class="c-h num">{{ r.hours }}</td>
+          {% for cell in r.cells %}
+          <td class="c-st">
+            {% if cell.uid %}
+            <form method="post" action="/progress/{{ cell.uid }}/toggle">
+              <button class="pg-tick {{ 'on' if cell.done }}" type="submit">
+                {% if cell.done %}✓ 第 {{ cell.week or '?' }} 周{% else %}未讲{% endif %}
+              </button>
+            </form>
+            {% else %}
+            <span class="pg-dash">—</span>
+            {% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+        {% if not table %}
+        <tr><td colspan="9" class="pg-none">还没有登记课题</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="pg-panel">
+    <div class="pg-h">{{ ICON.plus|safe }} 新增课题</div>
+    <div class="pg-sub">按教材顺序加，之后勾完成就行</div>
+    <form method="post" action="/progress/new">
+      <input type="hidden" name="cid" value="{{ cid }}">
+      <div class="row3">
+        <div class="field"><label>学科</label><input class="inp" name="subject" value="{{ cfg.subject }}"></div>
+        <div class="field"><label>课题<span class="req">*</span></label><input class="inp" name="title" required placeholder="集合的基本运算"></div>
+        <div class="field"><label>课时</label><input class="inp" name="hours" value="2"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>计划周次</label><input class="inp" name="week" placeholder="3"></div>
+        <div class="field"><label>备注</label><input class="inp" name="note"></div>
+      </div>
+      <button class="btn btn-dark" type="submit">添加课题</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

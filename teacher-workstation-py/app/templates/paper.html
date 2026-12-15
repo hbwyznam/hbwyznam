@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ p.title }}{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div>
+    <h1 class="page-title">{{ p.title }}</h1>
+    <div class="page-desc">{{ p.cname or '未选班级' }} · {{ picked|length }} 题 · 共 {{ tot|int }} 分 · 满分 {{ p.full|int }} · {{ p.note or '没有说明' }}</div>
+  </div>
+  <div class="grow"></div>
+  <a class="btn btn-light btn-sm" href="/papers">返回卷子列表</a>
+  <a class="btn btn-dark btn-sm" href="/papers/{{ p.id }}/grade">{{ ICON.check|safe }} 去批改</a>
+</div>
+
+<div class="pz-two">
+  <div class="pz-main">
+    <div class="panel">
+      <div class="panel-title">卷面 <span class="muted" style="font-weight:400;font-size:13px">{{ picked|length }} 题 · 共 {{ tot|int }} 分（满分 {{ p.full|int }}{% if tot > p.full %}，<b style="color:var(--red)">超 {{ (tot - p.full)|int }} 分</b>{% endif %}）</span></div>
+      <div class="picked">
+        {% for q in picked %}
+        <div class="picked-row">
+          <div class="pk-no">{{ q.no }}</div>
+          <div class="pk-body">
+            <div class="q-stem">{{ q.stem }}</div>
+            <div class="pk-met">
+              <span class="tag gray">{{ q.kind }}</span>
+              <span class="muted">{{ '★' * q.difficulty }}</span>
+              <span class="muted" style="font-size:12px">答案 {{ q.answer }}</span>
+            </div>
+          </div>
+          <form class="pk-sc" method="post" action="/papers/{{ p.id }}/q/{{ q.pqid }}/score">
+            <input class="inp" name="score" value="{{ q.score|int }}" style="width:64px;text-align:center">
+            <button class="btn btn-ghost btn-sm" type="submit" title="保存分值">{{ ICON.check|safe }}</button>
+          </form>
+          <form method="post" action="/papers/{{ p.id }}/q/{{ q.pqid }}/delete">
+            <button class="btn btn-ghost btn-sm" type="submit" style="color:var(--red)" title="从卷子里去掉">{{ ICON.x|safe }}</button>
+          </form>
+        </div>
+        {% endfor %}
+        {% if not picked %}
+        <div class="muted" style="padding:28px;text-align:center">卷面还是空的，从右边题库勾几道加进来。</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="pz-side">
+    <div class="panel">
+      <div class="panel-title">题库挑题</div>
+      <form class="qb-search" action="/papers/{{ p.id }}" method="get">
+        {{ ICON.search|safe }}<input name="q" value="{{ q }}" placeholder="搜题干 / 知识点">
+      </form>
+      <form method="post" action="/papers/{{ p.id }}/add">
+        <div class="pool">
+          {% for r in pool %}
+          <label class="pool-row">
+            <input type="checkbox" name="qids" value="{{ r.id }}">
+            <span class="pl-kind">{{ r.kind }}</span>
+            <span class="pl-stem">{{ r.stem }}</span>
+          </label>
+          {% endfor %}
+          {% if not pool %}<div class="muted" style="padding:20px;text-align:center">题库里没有可加的了。</div>{% endif %}
+        </div>
+        <button class="btn btn-dark btn-block" type="submit" style="margin-top:10px">加入卷面（每题默认 5 分）</button>
+      </form>
+      <div class="muted" style="font-size:12px;margin-top:8px">题库共 {{ pool|length }} 道可加，更多去 <a href="/qbank">题库</a> 新建或导入。</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
