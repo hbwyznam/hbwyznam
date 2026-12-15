@@ -120,7 +120,7 @@
 .sh-sheetwrap.on { display: flex; }
 .sh-sheetmask { position: absolute; inset: 0; background: rgba(14, 17, 23, .42); }
 .sh-sheet {
-  position: relative; width: min(900px, 95vw); height: min(92vh, 980px);
+  position: relative; width: min(1240px, 94vw); height: min(92vh, 1060px);
   display: flex; flex-direction: column;
   background: #fff; border-radius: 16px; overflow: hidden;
   box-shadow: 0 26px 70px rgba(12, 16, 24, .3);

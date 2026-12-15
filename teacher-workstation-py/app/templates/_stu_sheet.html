@@ -69,7 +69,7 @@
       <div class="sp-grid2">
         <div class="sp-panel">
           <div class="sp-panel-h"><b>得分率走势</b><span>每次考试的得分率，和本班平均比</span></div>
-          <div style="margin-top:6px">
+          <div class="sp-panel-b">
             {{ chart.lines([
                 {'name': '本人', 'color': '#2f7ff0', 'values': trend.mine, 'width': 2.4, 'dot': 4},
                 {'name': '班级平均', 'color': '#bfc3ca', 'values': trend.avg, 'width': 2, 'dot': 3}
@@ -82,7 +82,7 @@
         </div>
         <div class="sp-panel">
           <div class="sp-panel-h"><b>学科画像</b><span>各科作业完成率</span></div>
-          <div style="margin-top:2px">
+          <div class="sp-panel-b">
             {% if sub_list|length >= 3 %}
             {{ chart.radar(sub_list|map(attribute='s')|list,
                  [{'name': '完成率', 'color': '#2f7ff0', 'values': radar_vals}],
@@ -100,9 +100,29 @@
               </div>
               {% endfor %}
             </div>
-            <div class="sp-note" style="padding:4px 0 8px">现在只有 {{ sub_list|length }} 科有作业记录，等别的科目也布置、批改之后，这里会自动变成雷达图。</div>
+            <div class="sp-radar-ghost">
+              <svg viewBox="0 0 132 118" aria-hidden="true">
+                <g fill="none" stroke="#e4e7ec" stroke-width="1.3">
+                  <polygon points="66,10 119,36 119,82 66,108 13,82 13,36"/>
+                  <polygon points="66,28 104,47 104,71 66,90 28,71 28,47"/>
+                  <polygon points="66,46 89,58 89,60 66,72 43,60 43,58"/>
+                  <path d="M66 59 66 10M66 59 119 36M66 59 119 82M66 59 66 108M66 59 13 82M66 59 13 36"/>
+                </g>
+              </svg>
+              <span>现在只有 {{ sub_list|length }} 科有作业记录，凑到 3 科以上这里会自动变成雷达图</span>
+            </div>
             {% else %}
-            <div class="empty" style="padding:46px 8px">还没有作业记录，布置并批改一次作业之后这里就有形状了</div>
+            <div class="sp-radar-ghost">
+              <svg viewBox="0 0 132 118" aria-hidden="true">
+                <g fill="none" stroke="#e4e7ec" stroke-width="1.3">
+                  <polygon points="66,10 119,36 119,82 66,108 13,82 13,36"/>
+                  <polygon points="66,28 104,47 104,71 66,90 28,71 28,47"/>
+                  <polygon points="66,46 89,58 89,60 66,72 43,60 43,58"/>
+                  <path d="M66 59 66 10M66 59 119 36M66 59 119 82M66 59 66 108M66 59 13 82M66 59 13 36"/>
+                </g>
+              </svg>
+              <span>还没有作业记录，布置并批改一次作业之后这里就有形状了</span>
+            </div>
             {% endif %}
           </div>
         </div>
